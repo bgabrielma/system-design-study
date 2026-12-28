@@ -1,0 +1,25 @@
+{
+ "resumo": "Failover is two jobs. A health check detects that the main server stopped answering. Then the DNS provider's name server answers with the backup's address. Cached copies of the old address delay the change until their TTL runs out.",
+ "chapters": [
+  {"at": "The shop's API", "label": "A backup nobody uses"},
+  {"at": "Noticing is the job", "label": "The health check detects"},
+  {"at": "The next step belongs", "label": "The name server changes the answer"},
+  {"at": "But some users", "label": "Why it takes minutes"},
+  {"at": "It also matters", "label": "Multi-region"},
+  {"at": "One last case", "label": "Which piece is down?"}
+ ],
+ "concepts": [
+  {"at": "a health check", "term": "Health check", "def": "A small request, sent again and again, that shows if a server answers. It detects a failure and moves nobody."},
+  {"at": "Three in a row", "term": "Failure threshold", "def": "How many checks in a row must fail before the server is marked unhealthy. Here, 3."},
+  {"at": "London is the primary", "term": "Primary and secondary records", "def": "Two records for the same name. The secondary is used only while the primary is unhealthy."},
+  {"at": "called failover", "term": "Failover", "def": "The name server starts answering with the backup's address."},
+  {"at": "add up the worst case", "term": "Worst-case delay", "def": "Time to detect plus TTL: about 90 + 300 = 390 seconds."},
+  {"at": "a multi-region setup", "term": "Multi-region", "def": "Servers in different regions, so one region failure does not take them all."},
+  {"at": "the name servers are down", "term": "Name servers down", "def": "Cached addresses still work until their TTL runs out. New users get no address."}
+ ],
+ "quiz": [
+  {"q": "A health check marks the main server unhealthy. Who gives users the backup's address?", "opts": ["The health check", "The DNS provider's name server", "The backup server"], "ok": 1, "why": "The health check only detects. The name server then answers with the backup's address."},
+  {"q": "Detection takes about 60 seconds and the TTL is 120. How long can a user wait, at worst?", "opts": ["About 60 seconds", "About 120 seconds", "About 180 seconds"], "ok": 2, "why": "A resolver may take a copy just before the switch, so both times add up: 60 + 120 = 180 seconds."},
+  {"q": "The site works for you, but a new user gets no address at all. Which piece is most likely down?", "opts": ["The web server", "The name servers", "The backup server"], "ok": 1, "why": "You still have the address in a cache, and the web server answers you. A new user needs a name server to get the address."}
+ ]
+}

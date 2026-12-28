@@ -1,0 +1,204 @@
+{
+ "title": "Health checks and failover",
+ "sub": "How users reach the backup, and why it takes minutes",
+ "lang": "en",
+ "lines": [
+  {
+   "id": "a1",
+   "text": "The shop's API runs on a main server, in London."
+  },
+  {
+   "id": "a2",
+   "text": "There's also a backup server, in Frankfurt, with its own address."
+  },
+  {
+   "id": "a3",
+   "text": "The DNS record for API dot shop dot example holds London's address. Its TTL is 300 seconds."
+  },
+  {
+   "id": "a4",
+   "text": "Now London stops answering. The backup is ready, but nobody goes there."
+  },
+  {
+   "id": "a5",
+   "text": "Every browser asks its resolver for the address, and still gets London.",
+   "concept": true
+  },
+  {
+   "id": "a6",
+   "text": "Two things are missing. Something has to notice the failure. And something has to change the answer.",
+   "concept": true
+  },
+  {
+   "id": "b1",
+   "text": "Noticing is the job of a health check."
+  },
+  {
+   "id": "b2",
+   "text": "The DNS provider sends a small request to London every 30 seconds."
+  },
+  {
+   "id": "b3",
+   "text": "London replies with status 200. Healthy."
+  },
+  {
+   "id": "b4",
+   "text": "Then one request gets no reply. That's one failure. It could be a short network problem."
+  },
+  {
+   "id": "b4b",
+   "text": "If the next check passes, the count goes back to zero, and nothing changes."
+  },
+  {
+   "id": "b5",
+   "text": "But the next one fails too. That's two. Then three in a row. Now London is marked unhealthy."
+  },
+  {
+   "id": "b6",
+   "text": "Three checks, 30 seconds apart. That's about 90 seconds to detect the failure."
+  },
+  {
+   "id": "b7",
+   "text": "And that's all a health check does. It detects. It doesn't move any user.",
+   "concept": true
+  },
+  {
+   "id": "c1",
+   "text": "The next step belongs to the provider's name server."
+  },
+  {
+   "id": "c2",
+   "text": "It holds two records for the same name. London is the primary. Frankfurt is the secondary."
+  },
+  {
+   "id": "c3",
+   "text": "While London is healthy, it answers with London's address."
+  },
+  {
+   "id": "c4",
+   "text": "London is unhealthy now, so it answers with Frankfurt's."
+  },
+  {
+   "id": "c5",
+   "text": "That switch is called failover.",
+   "concept": true
+  },
+  {
+   "id": "c5b",
+   "text": "A resolver with no copy asks now, and gets Frankfurt's address. The browser connects, and the order goes through."
+  },
+  {
+   "id": "c5c",
+   "text": "Later, London passes its checks again. Then the name server goes back to London's address.",
+   "concept": true
+  },
+  {
+   "id": "c6",
+   "text": "So who does what? The health check detects. The name server changes the answer. The browser connects to the address it gets.",
+   "concept": true
+  },
+  {
+   "id": "d1",
+   "text": "But some users still see an error."
+  },
+  {
+   "id": "d2",
+   "text": "Their resolver asked just before the switch. It keeps a copy of London's address, for 300 seconds."
+  },
+  {
+   "id": "d3",
+   "text": "Until that copy expires, it doesn't ask the name server again. So it doesn't know about Frankfurt.",
+   "concept": true
+  },
+  {
+   "id": "d4",
+   "text": "Let's add up the worst case. About 90 seconds to detect, plus 300 seconds of TTL."
+  },
+  {
+   "id": "d5",
+   "text": "That's about 390 seconds. Six and a half minutes.",
+   "concept": true
+  },
+  {
+   "id": "d5b",
+   "text": "Not everyone waits that long. If a copy has only 100 seconds left at the switch, that resolver asks again after 100.",
+   "concept": true
+  },
+  {
+   "id": "d6",
+   "text": "Now lower the TTL to 60. Detection still takes 90. The total drops to about 150 seconds."
+  },
+  {
+   "id": "d6b",
+   "text": "You can also check every 10 seconds. Three failures then take about 30. With a TTL of 60, the total is about 90 seconds."
+  },
+  {
+   "id": "d7",
+   "text": "Both have a price. A short TTL means more queries to the name server, because copies expire sooner. Faster checks mean more requests to your server.",
+   "concept": true
+  },
+  {
+   "id": "e1",
+   "text": "It also matters where the backup is."
+  },
+  {
+   "id": "e2",
+   "text": "Say both servers are in London, and the whole region fails."
+  },
+  {
+   "id": "e3",
+   "text": "The health check sees it. But the backup failed too. There's no working server to send users to."
+  },
+  {
+   "id": "e4",
+   "text": "Put the backup in Frankfurt, another region, and it's still there when London fails."
+  },
+  {
+   "id": "e4b",
+   "text": "But an address is not enough. Frankfurt also needs the same code, and a copy of the data."
+  },
+  {
+   "id": "e5",
+   "text": "That's a multi-region setup.",
+   "concept": true
+  },
+  {
+   "id": "f1",
+   "text": "One last case. The web server in London is fine, but the name servers are down."
+  },
+  {
+   "id": "f2",
+   "text": "This user has the address in a cache. The browser connects to London, and the site works."
+  },
+  {
+   "id": "f3",
+   "text": "This one has no copy. No name server answers, so there's no address, and no site."
+  },
+  {
+   "id": "f3b",
+   "text": "A health check on London still passes. The web server never stopped."
+  },
+  {
+   "id": "f4",
+   "text": "And once the first user's TTL expires, that user is normally stuck too."
+  },
+  {
+   "id": "f4b",
+   "text": "With a TTL of 300, that takes five minutes at most. With 60, one minute. So a short TTL helps failover, but it gives you less time here.",
+   "concept": true
+  },
+  {
+   "id": "f5",
+   "text": "So don't just say DNS is down. Say which piece: the local cache, the resolver, the name servers, or the web server.",
+   "concept": true
+  },
+  {
+   "id": "g1",
+   "text": "In one sentence:"
+  },
+  {
+   "id": "g2",
+   "text": "the health check detects, the name server answers with the backup, and the TTL sets how long users wait."
+  }
+ ]
+}

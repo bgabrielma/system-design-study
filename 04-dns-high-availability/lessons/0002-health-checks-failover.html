@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: Health checks and failover</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="./health-checks-failover/video.html">Video</a></p>
+<h1>Practice: Health checks and failover</h1>
+<p>Ten questions, with a new site and new numbers. Answer from memory, without going back to the video. The goal is to tell the failover story in order, and to say who does each step.</p>
+<p>The site is <code>booking.hotel.example</code>. The main server is in Dublin. The backup server is in Madrid, except where a question says something else.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 10 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/welcome-health-checks.html">Route 53, "How Amazon Route 53 checks the health of your resources"</a>. It is short: how one provider counts failures and routes users away.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const AWS = 'https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/';
+const RFC = 'https://www.rfc-editor.org/rfc/rfc1034.html';
+const REL = 'https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_fault_isolation_multiaz_region_system.html';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'Health checks and failover', [
+  {type: 'choice', topic: 'Who moves the users (video 1:16 and 1:37)',
+   q: '<p>The health check has just marked the Dublin server unhealthy. What makes new users go to Madrid?</p>',
+   opts: ['The name server answers with Madrid\'s address', 'The health check sends the users on to Madrid', 'The Dublin server passes requests on to Madrid'],
+   why: 'A health check only detects. The DNS provider\'s name server then gives a different answer, and the browser connects to the address it gets.' + src(AWS + 'dns-failover-types.html', 'Route 53, active-passive failover')},
+
+  {type: 'fill', topic: 'Counting failures in a row (video 0:57)',
+   q: '<p>A server is marked unhealthy after <strong>3</strong> failures in a row. Eight checks give these results:</p><p>1 pass, 2 fail, 3 fail, 4 pass, 5 fail, 6 fail, 7 fail, 8 fail</p><p>After which check is it marked unhealthy?</p>',
+   fields: [{label: 'Check number', ok: '7'}],
+   hint: 'What happens to the count when check 4 passes?',
+   why: 'Checks 2 and 3 fail, but check 4 passes and the count goes back to zero. Checks 5, 6 and 7 are the first three failures in a row.' + src(AWS + 'welcome-health-checks.html', 'Route 53, how health checks work')},
+
+  {type: 'fill', topic: 'Worst-case delay (video 2:26)',
+   q: '<p>The main server dies. The provider checks it every <strong>20</strong> seconds, and marks it as down after <strong>3</strong> failed checks in a row. Then DNS starts to answer with the backup IP. The TTL is <strong>120</strong> seconds.</p><p>About how many seconds after the server dies is it marked as down? And for how many seconds, at most, can a user keep getting the dead IP?</p>',
+   fields: [{label: 'Until it is marked as down', ok: '60', unit: 's'}, {label: 'Until the last user gets the backup IP', ok: '180', unit: 's'}],
+   hint: 'In the worst case, a resolver takes a copy of the old address just before the switch.',
+   why: 'Detection: 3 × 20 = 60 seconds. A copy taken just before the switch then lives for another 120. Together, about 180 seconds.' + src(AWS + 'resource-record-sets-values-failover.html', 'Route 53, TTL for failover records')},
+
+  {type: 'fill', topic: 'Not everyone waits the same (video 1:44 and 2:39)',
+   q: '<p>The name server has just switched to Madrid. Resolver A still has a copy of the old address, and that copy expires in <strong>45</strong> seconds. Resolver B has no copy.</p><p>How many seconds from now can each resolver get Madrid\'s address?</p>',
+   fields: [{label: 'Resolver A', ok: '45', unit: 's'}, {label: 'Resolver B', ok: '0', unit: 's'}],
+   hint: 'A resolver asks the name server only when it has no valid copy.',
+   why: 'Resolver A uses its copy until it expires, 45 seconds from now. Resolver B has nothing in its cache, so it asks at once and gets Madrid.' + src(RFC + '#section-5.3.3', 'RFC 1034 §5.3.3')},
+
+  {type: 'choice', topic: 'What to change first (video 2:49)',
+   q: '<p>Detection takes about <strong>30</strong> seconds. The TTL is <strong>900</strong> seconds. You want a shorter worst-case delay. Which change helps the most?</p>',
+   opts: ['Lower the TTL from 900 to 60 seconds', 'Lower the detection time from 30 to 15', 'Add one more backup server in Madrid'],
+   why: 'The worst case is 30 + 900 = 930 seconds. A TTL of 60 makes it about 90. Faster detection only saves 15 seconds.' + src(AWS + 'best-practices-dns.html', 'Route 53, choosing TTL values')},
+
+  {type: 'choice', topic: 'The price of a short TTL (video 3:08)',
+   q: '<p>You lower the TTL from 600 to 60 seconds and change nothing else. What gets more requests than before?</p>',
+   opts: ['The name servers of your DNS provider', 'The backup server that waits in Madrid', 'The health check that watches Dublin'],
+   why: 'Copies expire sooner, so resolvers ask the name servers more often.' + src(AWS + 'best-practices-dns.html', 'Route 53, choosing TTL values')},
+
+  {type: 'choice', topic: 'Both servers in one region (video 3:23)',
+   q: '<p>To save money, someone moves the backup server to Dublin too. Then the whole Dublin region fails. The health check and the name servers still work. What happens to the users?</p>',
+   opts: ['They get no site: both servers are down', 'They get the backup after the TTL expires', 'They get the backup without any waiting'],
+   why: 'The health check detects the failure, but there is no working server left to send users to. The backup has to be in another region.' + src(REL, 'AWS Reliability Pillar, REL10-BP01')},
+
+  {type: 'fill', topic: 'Name servers down, address in a cache (video 4:13)',
+   q: '<p>All the name servers of <code>hotel.example</code> stop answering now. The Dublin server is fine. Your computer took a copy of the address <strong>200</strong> seconds ago, with a full TTL of <strong>600</strong> seconds. For how many more seconds can you normally reach the site?</p>',
+   fields: [{label: 'You can reach it for', ok: '400', unit: 's'}],
+   hint: 'The browser does not need a name server while it has a valid copy. How old is this copy?',
+   why: '600 − 200 = 400 seconds. After that the copy expires, and no name server can give a new one.' + src(RFC + '#section-3.6', 'RFC 1034 §3.6')},
+
+  {type: 'choice', topic: 'Name the piece that is down (video 4:02 and 4:30)',
+   q: '<p>A teammate writes: "DNS is down." You check. The health check on Dublin passes. Users with a cached address can book a room. The resolver works for other sites. New users get no address for <code>booking.hotel.example</code>. Which piece is down?</p>',
+   opts: ['The name servers of the site', 'The web server in Dublin', 'The local cache of new users'],
+   why: 'The web server answers and the resolver works. What is missing is the answer for this name, and that comes from the site\'s name servers.' + src(RFC + '#section-5.3.3', 'RFC 1034 §5.3.3')},
+
+  {type: 'recall', topic: 'Explaining a failover',
+   q: '<p>An interviewer asks: "Your main server dies at night. How do users reach the backup, and why does it take a few minutes?" Say it out loud, then write it in four or five sentences.</p>',
+   points: ['A health check sends requests to the main server, and marks it unhealthy after several failures in a row.', 'The health check only detects. The DNS provider\'s name server then answers with the backup\'s address.', 'Resolvers that still have a copy of the old address keep using it until its TTL expires.', 'The worst case is the time to detect plus the TTL. A lower TTL makes it shorter.', 'The backup is in another region, so one region failure does not take both servers.']},
+]);
+</script>
+</body>
+</html>
