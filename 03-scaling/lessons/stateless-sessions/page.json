@@ -1,0 +1,33 @@
+{
+ "resumo": "A login breaks on several servers because the session lives in the memory of one of them. Sticky sessions send the user back to that server. A shared store such as Redis lets any server take any request. Signed tokens move the data to the browser, but they are hard to stop early.",
+ "chapters": [
+  {"at": "Ana is on", "label": "The login that B does not know"},
+  {"at": "In HTTP, each", "label": "Session, ID and cookie"},
+  {"at": "First fix:", "label": "Fix 1: sticky sessions"},
+  {"at": "Second fix:", "label": "Fix 2: sessions in Redis"},
+  {"at": "Now the costs.", "label": "What Redis costs"},
+  {"at": "Third fix:", "label": "Fix 3: signed tokens"},
+  {"at": "Sessions are not", "label": "Other state in one server"},
+  {"at": "So how do you choose?", "label": "How to choose"},
+  {"at": "In an interview,", "label": "In an interview"}
+ ],
+ "concepts": [
+  {"at": "the job of a session:", "term": "Session", "def": "Data about one user that the server keeps between requests. Not the same as a database session."},
+  {"at": "a cookie: a small", "term": "Cookie with a session ID", "def": "The browser sends the ID back with its next requests. The session itself stays on the server side."},
+  {"at": "So set three flags.", "term": "Cookie flags", "def": "HttpOnly: scripts cannot read it. Secure: only over HTTPS. SameSite: limits requests from other sites."},
+  {"at": "That's called sticky sessions.", "term": "Sticky sessions", "def": "The load balancer always sends a user to the same server, by its own cookie or by the source IP."},
+  {"at": "that has three costs.", "term": "The costs of sticky sessions", "def": "Sessions are lost when the server goes away or restarts, and the load can be uneven."},
+  {"at": "The servers are now stateless.", "term": "Stateless server", "def": "It keeps no session data between requests. The state still exists, in a shared store."},
+  {"at": "gets a TTL,", "term": "TTL", "def": "The time before the key expires. The server sets it back with each request."},
+  {"at": "a single point of failure.", "term": "Redis can fail", "def": "Healthy servers cannot recognize anyone without it. Run a replica, with a tool that switches to it."},
+  {"at": "the newest logins", "term": "Asynchronous copy", "def": "The first Redis does not wait for the replica, so the newest logins can be lost in a failure."},
+  {"at": "a signed token.", "term": "Signed token (JWT)", "def": "The browser holds the data. The server checks the signature and the time, with no lookup."},
+  {"at": "stopping a token early.", "term": "Hard to stop early", "def": "A copied token works until it expires, even after a logout."},
+  {"at": "a refresh token:", "term": "Refresh token", "def": "A second token with a longer life, checked in a store, used only to get the next short one."}
+ ],
+ "quiz": [
+  {"q": "A developer wants to put the customer's home address inside a signed token. The signature is correct. Who can read the address?", "opts": ["Only a server that has the secret key", "Anyone who gets a copy of the token", "Only the browser that received the token"], "ok": 1, "why": "A signature shows that nobody changed the text. It does not hide the text."},
+  {"q": "A shop grows from one server to four. Each server has a timer that sends the daily report at eight. Now the manager gets four reports. What is the fix?", "opts": ["A shared lock, so that one server runs the job", "Sticky sessions, so that the manager stays on one server", "A longer TTL, so that the report is kept"], "ok": 0, "why": "The timer lives in every server. With a shared lock, only the server that gets it runs the job."},
+  {"q": "What does the browser's cookie hold when the sessions are in Redis?", "opts": ["The whole session, signed by the server", "The address of the Redis server", "Only the session ID, a random string"], "ok": 2, "why": "The cookie is the same as before. Any server uses the ID as the key to read the session in Redis."}
+ ]
+}

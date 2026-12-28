@@ -1,0 +1,70 @@
+{
+ "title": "Stateless servers and sessions",
+ "sub": "Why logins break with several servers, and three ways to fix them",
+ "lang": "en",
+ "lines": [
+  {"id": "a1", "text": "Ana is on the website of a ticket shop. It's sale day, and three API servers, A, B and C, do the work. A load balancer sends each request to one of them."},
+  {"id": "a2", "text": "Ana logs in with her email and password. That's authentication: proving who you are. The request goes to server A, and it works."},
+  {"id": "a3", "text": "Then she clicks buy. This time, the load balancer picks server B, and B answers: please log in.", "concept": true},
+  {"id": "a4", "text": "Her password was right, and every server is healthy. So why doesn't B know her?"},
+
+  {"id": "b1", "text": "In HTTP, each request stands alone: nothing links it to the one before. So after a login, the server needs a way to recognize Ana's next request."},
+  {"id": "b2", "text": "That's the job of a session: data about one user, which the server keeps between requests. Here it says: this user is Ana."},
+  {"id": "b3", "text": "In the database lessons, a session was one open connection. This is a different thing: a login session."},
+  {"id": "b4", "text": "When Ana logs in, server A creates the session, and gives it a session ID. It's a long random string, so nobody can guess it."},
+  {"id": "b5", "text": "The ID goes to her browser in a cookie: a small piece of text that a server sends once, and that the browser sends back with its next requests."},
+  {"id": "b6", "text": "The cookie holds only the ID. The session itself stays in server A's memory.", "concept": true},
+  {"id": "b7", "text": "Now look at the click again. The cookie arrives at B, with the right ID. B looks in its own memory, and finds nothing."},
+  {"id": "b8", "text": "So that's the cause. The session lives in one server, and the next request can go to another.", "concept": true},
+  {"id": "b9", "text": "One warning about that cookie: whoever has the ID can act as Ana. So set three flags. HttpOnly: scripts in the page can't read it. Secure: it travels only over HTTPS. SameSite: it limits sending it with requests that start on other sites.", "concept": true},
+
+  {"id": "c1", "text": "First fix: always send Ana to the same server. That's called sticky sessions."},
+  {"id": "c2", "text": "The load balancer can remember her with its own cookie. It sends her first request to server A, and adds a cookie that says so. Her next requests bring the cookie back, so they all go to the same server."},
+  {"id": "c3", "text": "Or it can use the source IP, the network address that the request comes from. Same address, same server."},
+  {"id": "c4", "text": "The shop's code doesn't change, and the login works. But the session still lives in one server, and that has three costs.", "concept": true},
+  {"id": "c5", "text": "One: server A goes down, or you remove it after the sale. The load balancer sends Ana to B, and she must log in again. And so must all the other users of that server."},
+  {"id": "c6", "text": "Two: a deploy, which means putting a new version of the code on the servers. Each server restarts, and its memory is empty again. The sessions are gone."},
+  {"id": "c7", "text": "Three: uneven load. Say A and B are full, so you add server C, and it's empty. The buyers on A and B stay where they are. Only new buyers can go to the new server."},
+  {"id": "c8", "text": "And with the source IP, a whole office can share one address. Then all its people go to the same server.", "concept": true},
+
+  {"id": "d1", "text": "Second fix: move the session out of the servers, to a place that all of them can reach. A common choice is Reddiss."},
+  {"id": "d2", "text": "Reddiss is a data store that keeps its data in memory. You give it a key, and it returns the value."},
+  {"id": "d3", "text": "Repeat the login. Server A creates the session, but writes it in Reddiss. The key is the session ID, and the value says: Ana. Her cookie is the same as before."},
+  {"id": "d4", "text": "She clicks buy, and server B gets the request. It takes the ID from the cookie, asks Reddiss for that key, and gets Ana. No second login.", "concept": true},
+  {"id": "d5", "text": "And if server A goes down now? Her session is safe, and any other server can continue."},
+  {"id": "d6", "text": "The servers are now stateless. That means: a server keeps no session data between requests. The state still exists. It's in Reddiss.", "concept": true},
+  {"id": "d7", "text": "A session also needs an end. So the key gets a TTL, a time to live: here, thirty minutes. With each request from Ana, the server sets it back to thirty. If she goes away, the key expires, and Reddiss deletes it."},
+  {"id": "d8", "text": "And to log her out, delete the key. From then on, every server refuses that ID.", "concept": true},
+  {"id": "d9", "text": "Now the costs. Each request that needs the user makes one more network call. Reddiss can answer in less than a millisecond, but the call is always there."},
+  {"id": "d10", "text": "And Reddiss can fail. If it stops, A, B and C are healthy, but none of them can recognize Ana. That's a single point of failure.", "concept": true},
+  {"id": "d11", "text": "So run a replica: a second Reddiss that receives a copy of every change. If the first one fails, the replica takes its place. That switch needs a tool, such as Reddiss Sentinel."},
+  {"id": "d12", "text": "By default, the first one doesn't wait for the copy. So the newest logins can be lost, and those users log in again. For a session, that's acceptable. For a paid order, it's not. Orders stay in Postgress.", "concept": true},
+  {"id": "d13", "text": "Could the sessions be in Postgress too? Yes, and every server could reach them. But at five thousand requests per second, that's up to five thousand more reads per second on the database.", "concept": true},
+
+  {"id": "e1", "text": "Third fix: don't store the session at all. Give the data to the browser, and sign it. That's a signed token. The common format is the JWT, the Jason web token."},
+  {"id": "e2", "text": "At login, server A writes: user Ana, valid until ten fifteen. Then it adds a signature, a value computed from that text and a secret key. All three servers have the key."},
+  {"id": "e3", "text": "Ana clicks buy, and server B gets the token. It checks two things. Does the signature match the text? And is it still before ten fifteen?"},
+  {"id": "e4", "text": "If Ben changes the text, the signature doesn't match, and B refuses the token. Without the key, he can't make a new signature.", "concept": true},
+  {"id": "e5", "text": "So B needs no session, and no call to Reddiss. But signed doesn't mean secret. Anyone who has the token can read it.", "concept": true},
+  {"id": "e6", "text": "The big cost is stopping a token early. At ten oh one, someone copies Ana's token. She clicks log out, and her browser deletes it. With Reddiss, you would delete the key, and the copy would be useless. Here, B asks nobody. The copy works until ten fifteen.", "concept": true},
+  {"id": "e7", "text": "That's why these tokens get a short life, here fifteen minutes. To get the next one, the browser sends a refresh token: a second token with a longer life, used only for this."},
+  {"id": "e8", "text": "The shop checks the refresh token in a store. That's one lookup every fifteen minutes, not one for each request. And if you delete it there, nobody can get a new token with it.", "concept": true},
+  {"id": "e9", "text": "You can also check a list of blocked tokens on each request. That stops a token at once. But then the lookup is back.", "concept": true},
+
+  {"id": "f1", "text": "Sessions are not the only thing that can live in one server. Look for three more."},
+  {"id": "f2", "text": "Files. Ana uploads a photo, and server A saves it on its own disk. B can't find it. So put files in shared storage, such as Amazon S3."},
+  {"id": "f3", "text": "Scheduled jobs. Each server has a timer that sends the reminder emails at nine. Three servers, three emails. So the servers need a shared lock, and only the one that gets it runs the job."},
+  {"id": "f4", "text": "And WebSockets: connections that stay open, so that the server can send messages at any time. Ana's connection is on server A, but B has news for her. So B must pass it to A, for example through Reddiss.", "concept": true},
+
+  {"id": "g1", "text": "So how do you choose? For a website with logins, start with sessions in a shared store. You can end one at once, and no session is lost with a server."},
+  {"id": "g2", "text": "Choose signed tokens when many services must check the user, and you don't want all of them to call one store. The cost: a token is hard to stop early."},
+  {"id": "g3", "text": "Choose sticky sessions for an old application that you can't change. The cost: you lose sessions when you lose a server.", "concept": true},
+
+  {"id": "h1", "text": "In an interview, you could say it like this. My API servers are stateless. The browser has a session ID in a cookie, and the session is in Reddiss, with a TTL of thirty minutes."},
+  {"id": "h2", "text": "So I can add or remove servers, and nobody is logged out."},
+  {"id": "h3", "text": "The cost: one more call for each request, and Reddiss needs a replica. I don't use tokens here, because I want to end a session at once.", "concept": true},
+
+  {"id": "i1", "text": "In one sentence:"},
+  {"id": "i2", "text": "keep the session out of the servers, so that any server can take any request, and losing one server logs nobody out."}
+ ]
+}

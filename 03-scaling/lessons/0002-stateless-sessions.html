@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: Stateless servers and sessions</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="stateless-sessions/video.html">Video</a></p>
+<h1>Practice: Stateless servers and sessions</h1>
+<p>Ten questions about another site: an online bookshop with two servers, X and Y, behind one load balancer. The session of each customer also holds the shopping cart. Answer from memory, without going back to the video.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 10 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://12factor.net/processes">The Twelve-Factor App, "Processes"</a>. It is one short page: why a server should keep nothing between requests, and where the session belongs.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const TWELVE = 'https://12factor.net/processes';
+const COOKIES = 'https://www.rfc-editor.org/rfc/rfc6265.html';
+const JWT = 'https://www.rfc-editor.org/rfc/rfc7519.html';
+const ALB = 'https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html#sticky-sessions';
+const STATELESS = 'https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_stateless.html';
+const STORE = 'https://redis.io/docs/latest/develop/use-cases/session-store/';
+const REPLICATION = 'https://redis.io/docs/latest/operate/oss_and_stack/management/replication/';
+const OWASP_JWT = 'https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'Stateless servers and sessions', [
+  {type: 'choice', topic: 'The right ID on the wrong server (video 1:30)',
+   q: '<p>Both servers keep sessions in their own memory. The load balancer can send any request to X or Y. Carla logs in on X and adds a book. Her next request goes to Y, with the right session ID in the cookie. Y asks her to log in. Why?</p>',
+   opts: ['Her session is only in the memory of X', 'Her browser sends the cookie only to X', 'Her session ID changes with each request'],
+   why: 'The cookie arrives, and the ID is right. But the ID is only a key. The session itself is in the memory of X, so Y finds nothing.' + src(COOKIES + '#section-3.1', 'RFC 6265 §3.1')},
+
+  {type: 'choice', topic: 'A sticky server goes away (video 2:42)',
+   q: '<p>The shop turns on sticky sessions. Sessions stay in the memory of each server. Carla is on X, and X crashes. What happens to her next request?</p>',
+   opts: ['It goes to Y, and she must log in again', 'It goes to Y, and her cart is still there', 'It waits for X, because her cookie says X'],
+   why: 'The load balancer picks another healthy server, but the session was lost with X. Stickiness chooses the server. It does not make a copy of the session.' + src(ALB, 'AWS: sticky sessions')},
+
+  {type: 'choice', topic: 'What a deploy does to memory (video 2:54)',
+   q: '<p>Sticky sessions are still on. The team deploys a new version to X and Y. No server crashed, but a few minutes later many customers say that their cart is empty. Why?</p>',
+   opts: ['The restart emptied the memory of the servers', 'The deploy deleted the cookies in the browsers', 'The new version gave all customers the same ID'],
+   why: 'A deploy restarts each server, and its memory is empty again. Every session that lived there is gone.' + src(TWELVE, 'The Twelve-Factor App: processes')},
+
+  {type: 'choice', topic: 'The new server stays empty (video 3:05)',
+   q: '<p>X and Y are full, and sticky sessions are on. You add a third server, Z. Ten minutes later X and Y are still full, and Z has little work. Why?</p>',
+   opts: ['Customers on X and Y stay there; only new ones can reach Z', 'Z must first copy all the sessions from the memory of X and Y', 'The load balancer uses a new server only after one crashes'],
+   why: 'A sticky customer always goes back to the same server. Only customers who are new to the shop can be sent to Z.' + src(ALB, 'AWS: sticky sessions')},
+
+  {type: 'choice', topic: 'What stateless means (video 4:09)',
+   q: '<p>The shop moves the sessions to Redis, and the team says: "Our servers are now stateless." What does that mean?</p>',
+   opts: ['A server keeps no session data between requests', 'The shop has no session data anywhere any more', 'The browser now keeps the whole shopping cart'],
+   why: 'The state still exists, but it is in Redis. That is why any server can take any request.' + src(STATELESS, 'AWS: make systems stateless')},
+
+  {type: 'choice', topic: 'When Redis is down (video 4:52)',
+   q: '<p>All the sessions are in one Redis, with no replica. Redis stops. X and Y are healthy, and so is the database. Which request can still work?</p>',
+   opts: ['A page about a book, which needs no user', 'The cart of a customer who logged in before', 'A new login with the correct password'],
+   why: 'Only requests that need the user call Redis. Without it, no server can read a session, and a new login has no place to store one.' + src(STORE, 'Redis: session store')},
+
+  {type: 'choice', topic: 'The newest logins (video 5:15)',
+   q: '<p>Now Redis has a replica. Dan logs in, and a moment later the first Redis fails. The replica takes its place. Dan must log in again, but Carla, who logged in an hour ago, does not. Why?</p>',
+   opts: ['The first Redis did not wait for the copy of his session', 'The replica holds the session IDs, but not the sessions', 'The switch to a replica deletes the sessions of all users'],
+   why: 'By default the first Redis answers before the copy is made. This is called asynchronous replication. A login from the last moment may not have reached the replica yet.' + src(REPLICATION, 'Redis: replication')},
+
+  {type: 'fill', topic: 'When a copied token stops (video 6:38)',
+   q: '<p>Another team uses signed tokens. There is no list of blocked tokens. Carla\'s token is valid until <strong>14:20</strong>. Someone copies it. At <strong>14:08</strong> Carla logs out, and her browser deletes the token. For how many more minutes does the copy work?</p>',
+   fields: [{label: 'After the logout', ok: '12', unit: 'min'}],
+   hint: 'What does a server check, and whom does it ask?',
+   why: 'The servers check only the signature and the time, and ask nobody. So the copy works until 14:20, which is 12 minutes after the logout.' + src(OWASP_JWT + '#not-using-jwts', 'OWASP: JWT and logout') + ' ·' + src(JWT + '#section-4.1.4', 'RFC 7519 §4.1.4')},
+
+  {type: 'choice', topic: 'Which fix to choose (video 8:29)',
+   q: '<p>A company has twenty services, and each one must check who the customer is. The company does not want all of them to call one store. It accepts that a logout can take some minutes to work everywhere. What fits best?</p>',
+   opts: ['Signed tokens with a short life', 'Sessions in one shared Redis', 'Sticky sessions with a cookie'],
+   why: 'Each service can check a signed token without a lookup. The cost is the one that the company accepts: a token is hard to stop early.' + src(OWASP_JWT + '#not-using-jwts', 'OWASP: when to use JWTs')},
+
+  {type: 'recall', topic: 'Explaining stateless servers',
+   q: '<p>An interviewer asks: "You have several API servers behind a load balancer. Where do you keep the login sessions, and why?" Say it out loud, then write it in five or six sentences.</p>',
+   points: ['If the session is in the memory of one server, the login breaks when the next request goes to another server.', 'My servers are stateless. The browser has the session ID in a cookie, and the session is in Redis, with a TTL.', 'So any server can take any request, and I can add, remove or restart servers without logging anyone out.', 'The cost: one more call for each request that needs the user, and Redis needs a replica, because it is a single point of failure.', 'Sticky sessions are simpler, but the sessions are lost with the server, and the load can be uneven.', 'Signed tokens need no lookup, but they are hard to stop early.', 'Uploaded files, scheduled jobs and WebSocket connections can also live in one server, and need their own fix.']},
+]);
+</script>
+</body>
+</html>
