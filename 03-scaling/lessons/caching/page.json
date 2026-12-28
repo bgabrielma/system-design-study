@@ -1,0 +1,33 @@
+{
+ "resumo": "A cache answers the repeated reads, so the database doesn't have to. The price is a copy that can be old. So give it a TTL, plan for the moment when it is missing, and decide every purchase in the database.",
+ "chapters": [
+  {"at": "Ana is on", "label": "The same query, 4,000 times"},
+  {"at": "So keep the answer", "label": "Cache-aside: miss and hit"},
+  {"at": "How well does", "label": "Hit ratio, and what to cache"},
+  {"at": "Ben buys the last", "label": "Stale copies and the TTL"},
+  {"at": "Some changes should", "label": "Deleting the key after a write"},
+  {"at": "is one of several", "label": "Write-through, write-behind, eviction"},
+  {"at": "Now back to sale", "label": "Cache stampede and hot key"},
+  {"at": "goes down", "label": "Redis down, cold cache, not found"},
+  {"at": "So far the copy", "label": "Where the copy sits, and private data"}
+ ],
+ "concepts": [
+  {"at": "the application checks the cache", "term": "Cache-aside", "def": "The application asks the cache first. On a miss, it reads the database and stores the copy itself."},
+  {"at": "is a hit ratio", "term": "Hit ratio", "def": "Hits divided by all reads. 95 hits in 100 reads is 95%."},
+  {"at": "That copy is stale", "term": "Stale", "def": "The original changed, and the copy didn't."},
+  {"at": "a time to live", "term": "TTL", "def": "How many seconds the copy may be used. Then the key expires, and the next request is a miss."},
+  {"at": "That's invalidation", "term": "Invalidation", "def": "Delete the key after the commit. Keep the TTL too, because a small race remains and a delete can fail."},
+  {"at": "In write-through", "term": "Write-through", "def": "A write is done only when both the database and the cache have it."},
+  {"at": "In write-behind", "term": "Write-behind", "def": "The cache gets the write first, the database later. If the cache fails before that, the change is lost."},
+  {"at": "That's eviction", "term": "Eviction", "def": "The cache is full and removes keys to make room, for example the least recently used. Expiry is about time."},
+  {"at": "a cache stampede", "term": "Cache stampede", "def": "A popular key expires, and many requests rebuild it at once. Let one rebuild, and serve the old copy meanwhile."},
+  {"at": "That's jitter", "term": "Jitter", "def": "A random part in each TTL, so that many keys don't expire together. It doesn't fix one popular key."},
+  {"at": "a hot key", "term": "Hot key", "def": "One key with a very large part of the reads. More Redis servers don't help. More copies do."},
+  {"at": "is a shared cache", "term": "Shared cache", "def": "It gives one copy to many users. Mark a personal page as private, so that it isn't stored there."}
+ ],
+ "quiz": [
+  {"q": "A shop uses cache-aside for its product pages. A request asks Redis for product:12, and the key is not there. What happens next?", "opts": ["The application reads the database and stores a copy", "Redis reads the database and sends back the new copy", "The application gets an error until the key is back"], "ok": 0, "why": "In cache-aside, the application does the work on a miss. If the cache itself read the database, it would be read-through."},
+  {"q": "A price has just changed. Lena loads the page three times and sees the new price, then the old one, then the new one again. Each request went to a different API server. Where are the copies most likely kept?", "opts": ["In the browser of Lena", "In one Redis for all servers", "In the memory of each server"], "ok": 2, "why": "Each server has its own copy, and the copies can differ. One Redis has one copy for all servers."},
+  {"q": "A job loads 1,000 product pages into Redis at 9:00, all with the same TTL. They all expire together, and the database gets 1,000 queries at once. What fixes this?", "opts": ["A longer TTL, the same for every page", "A TTL with a random part for every page", "A lock in Redis, with a TTL of its own"], "ok": 1, "why": "Jitter spreads the moments when the keys expire. A longer TTL only moves the peak. A lock stops many requests for one key, but here there are 1,000 different keys."}
+ ]
+}

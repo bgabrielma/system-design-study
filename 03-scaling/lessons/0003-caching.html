@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: Caching</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="caching/video.html">Video</a></p>
+<h1>Practice: Caching</h1>
+<p>Ten questions about a new case: an online shoe shop. The data is in PostgreSQL. The page of each product is kept in Redis with cache-aside, under a key such as <code>product:12</code>, with a TTL of 30 seconds. Lena and Marco are customers. Answer from memory, without going back to the video.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 10 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://aws.amazon.com/builders-library/caching-challenges-and-strategies/">Amazon Builders' Library, "Caching challenges and strategies"</a>. It covers when a cache is worth it, and what happens when it fails.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+const AZURE = 'https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside';
+const AMAZON = 'https://aws.amazon.com/builders-library/caching-challenges-and-strategies/';
+
+quiz('#quiz', 'Caching', [
+  {type: 'choice', topic: 'What to cache (video 1:51)',
+   q: '<p>The database of the shoe shop is close to its limit. Which of these reads gains the most from a cache?</p>',
+   opts: ['The page of a popular shoe, opened by thousands of people', 'The page of past orders, where each customer sees only their own', 'The check of the stock, made at the moment of each purchase'],
+   why: 'Many requests need the same page, and it may be a little old, so there are many hits. A page of past orders has one reader. The check of the stock decides a purchase, so it must use the real number.' + src(AMAZON, "Amazon Builders' Library, when to use a cache")},
+
+  {type: 'choice', topic: 'What a buyer sees while the copy is stale (video 2:48)',
+   q: '<p>A copy of <code>product:12</code> was stored at 10:00:00 and says: 1 pair left. At 10:00:05 Marco buys that pair, and nothing deletes the key. At 10:00:20 Lena opens the page and clicks buy. The purchase lowers the stock in PostgreSQL, only if it is above zero. What happens to Lena?</p>',
+   opts: ['She sees 1 pair on the page, and her purchase is refused', 'She sees 0 pairs on the page, and her purchase is refused', 'She sees 1 pair on the page, and the same pair is sold twice'],
+   why: 'The copy is 20 seconds old, so its TTL of 30 seconds has not ended. The page is stale, but the purchase looks at the real stock in the database.' + src('https://learn.microsoft.com/en-us/azure/architecture/best-practices/caching', 'Azure, caching guidance')},
+
+  {type: 'choice', topic: 'Commit first, then delete (video 3:27)',
+   q: '<p>The price of a shoe changes. The code first deletes <code>product:12</code> from Redis, and then commits the new price in PostgreSQL. What can go wrong between these two steps?</p>',
+   opts: ['Another request reads the old price and stores it again', 'Another request reads the new price before it is committed', 'Another request finds no key, so it has to return an error'],
+   why: 'The key is gone, so another request has a miss, reads the old row, and puts the old price back. After the commit, nothing deletes that copy. So commit first, then delete.' + src(AZURE, 'Azure, Cache-Aside, last note')},
+
+  {type: 'choice', topic: 'Why the TTL stays (video 4:02)',
+   q: '<p>The order is now right: commit, then delete the key. A colleague says: "The delete keeps the cache correct, so we can remove the TTL." What is the best answer?</p>',
+   opts: ['No: a failed delete could leave an old price with no time limit', 'No: without a TTL, Redis would not be able to delete the key', 'Yes: after the delete, no request can store an old price again'],
+   why: 'A delete can fail. And a slow request can store an old value just after the delete. In both cases, only the TTL ends the mistake.' + src('https://aws.amazon.com/caching/best-practices/', 'AWS, caching best practices, time to live')},
+
+  {type: 'choice', topic: 'Write-behind and a lost write (video 4:45)',
+   q: '<p>The shop counts the views of each shoe with write-behind: every new count goes to Redis, and PostgreSQL gets it one minute later. Redis fails and loses its memory. What is the result?</p>',
+   opts: ['The newest views are lost, and the older ones are in PostgreSQL', 'No views are lost, because each one was confirmed when written', 'All the views are lost, because PostgreSQL only had a copy'],
+   why: 'The changes that had not reached the database yet are gone. For a count of views, that can be acceptable. For an order, it is not.' + src('https://docs.oracle.com/en/middleware/fusion-middleware/coherence/14.1.2/develop-applications/caching-data-sources.html', 'Oracle Coherence, write-behind')},
+
+  {type: 'choice', topic: 'Expiry or eviction (video 5:19)',
+   q: '<p>One product page gets a TTL of one hour. After ten minutes, its key is gone from Redis. No code deleted it, and Redis did not restart. What is the likely reason?</p>',
+   opts: ['Eviction: the memory was full, and Redis removed some keys', 'Expiry: few people used the key, so its TTL ended much earlier', 'Invalidation: the row changed, and Redis noticed the new value'],
+   why: 'Expiry follows the time, and the hour is not over. Eviction follows the space: with LRU, a key that nobody has used for a while can go first. Redis does not watch the database.' + src('https://redis.io/docs/latest/develop/reference/eviction/', 'Redis, key eviction')},
+
+  {type: 'choice', topic: 'Stampede: choose the fix (video 6:00)',
+   q: '<p>A famous shoe goes on sale. Each time <code>product:12</code> expires, hundreds of requests run the same slow query at once. Nobody should have to wait for the new copy, and a page that is some seconds older is fine. Which fix do you choose?</p>',
+   opts: ['Keep the old copy a bit longer, while one request rebuilds it', 'Add a random part to the TTL of every product page in Redis', 'Take a lock for one request, and let the others wait for it'],
+   why: 'This is a cache stampede. The old copy is served with no wait, and only one query runs. The lock alone also stops the equal queries, but the others wait. Jitter spreads many keys over time, and this is one popular key.' + src('https://www.rfc-editor.org/rfc/rfc5861.txt', 'RFC 5861, stale-while-revalidate')},
+
+  {type: 'choice', topic: 'Redis is down (video 7:48)',
+   q: '<p>Redis usually answers almost all reads of the product pages. Now it stops, during the sale. The code reads PostgreSQL when Redis does not answer, with no limit. What is the main danger?</p>',
+   opts: ['PostgreSQL gets all the reads at once, and purchases suffer too', 'PostgreSQL has old prices, because the newest were only in Redis', 'PostgreSQL refuses the reads, because they were meant for Redis'],
+   why: 'The database was used to a small part of the reads. So limit the page queries: some pages get a quick error, but people can still buy. With cache-aside, the database always has the newest data.' + src(AMAZON, "Amazon Builders' Library, external caches")},
+
+  {type: 'choice', topic: 'Private data in a CDN (video 9:31)',
+   q: '<p>The shop puts a CDN in front of the whole site. One day, Marco opens "My orders" and sees the orders of Lena. The database and the login work correctly. What is the right fix?</p>',
+   opts: ['Mark that page as private, so that the CDN must not store it', 'Give that page a short TTL, so that the CDN soon forgets it', 'Delete that page from Redis, so that the CDN has a new copy'],
+   why: 'A CDN is a shared cache: one copy for many users. With <code>Cache-Control: private</code>, it must not store the page, but the browser of Lena may. A short TTL still shows her orders to others for some seconds.' + src('https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.2.7', 'RFC 9111, private')},
+
+  {type: 'recall', topic: 'Explaining a cache for a sale',
+   q: '<p>An interviewer asks: "A product page gets thousands of requests per second during a sale, and the database is full. How would you use a cache, and what can go wrong?" Say it out loud, then write it in six to eight sentences.</p>',
+   points: ['Cache-aside in Redis: ask the cache first. On a miss, read the database and store a copy.', 'Why this page: many people read it, and it may be some seconds old.', 'A TTL limits how old the copy can be. After an important change, commit, then delete the key, and keep the TTL.', 'When the popular key expires, one request rebuilds it, and the others get the old copy.', 'If Redis is down or empty, the reads go to the database. Load the popular pages before the sale, and limit the queries.', 'One key is on one Redis server. If its reads grow too much, a short copy in the memory of each API server helps.', 'The cost: stale data, and one more system to run.', 'The purchase is always decided in the database, never from the cached copy.']},
+]);
+</script>
+</body>
+</html>
