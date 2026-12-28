@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: the TLS handshake</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="tls/video.html">Video</a></p>
+<h1>Practice: the TLS handshake</h1>
+<p>Ten questions, new names and numbers, all on TLS 1.3. Answer from memory, without going back to the video. The goal is the interview answer to "what happens in the TLS handshake?" and "why is the certificate not enough?"</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 10 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://www.rfc-editor.org/rfc/rfc8446.html#section-2">RFC 8446, section 2, "Protocol Overview"</a>. Read Figure 1 first: it is the whole handshake in one drawing, and the braces show what is encrypted.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const RFC = 'https://www.rfc-editor.org/rfc/rfc8446.html';
+const NAMES = 'https://www.rfc-editor.org/rfc/rfc9525.html', PKIX = 'https://www.rfc-editor.org/rfc/rfc5280.html';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'TLS handshake', [
+  {type: 'choice', topic: 'Agreeing on a key in the open (video 1:15)',
+   q: '<p>Someone records a whole TLS 1.3 connection, including the key share that each side sent. What can they work out from those two shares?</p>',
+   opts: ['Nothing that opens the recorded traffic', 'The shared secret, by combining both', 'One direction, from the client\'s share'],
+   why: 'A share is only useful together with the secret behind the other one, and neither secret was ever sent.' + src('https://www.rfc-editor.org/rfc/rfc7748.html#section-6.1', 'RFC 7748 §6.1') + ',' + src('https://www.rfc-editor.org/rfc/rfc2631.html#section-1', 'RFC 2631 §1')},
+
+  {type: 'fill', topic: 'The exchange, step by step (video 3:41)',
+   q: '<p>A phone in Lisbon calls an API in São Paulo. A message takes <strong>60 ms</strong> to go one way, so a round trip (there and back) takes <strong>120 ms</strong>.</p><p>The phone sends its SYN when the clock shows 0 ms. Each side replies as soon as a message arrives. What does the clock show at each of these moments?</p>',
+   fields: [{label: 'The phone receives the SYN-ACK', ok: '120', unit: 'ms'}, {label: 'The server receives the phone\'s public key', ok: '180', unit: 'ms'}, {label: 'The phone receives the certificate', ok: '240', unit: 'ms'}],
+   hint: 'There are four messages, one after the other: SYN, SYN-ACK, the phone\'s public key (Client Hello), and the server\'s reply with its public key and certificate. Each one takes 60 ms.',
+   why: 'Step by step:<pre>TCP\n1. SYN goes to the server                   0 + 60 =  60 ms\n2. SYN-ACK comes back                      60 + 60 = 120 ms\n\nTLS\n3. Phone\'s public key goes to the server  120 + 60 = 180 ms\n4. Server\'s public key and certificate\n   come back                              180 + 60 = 240 ms</pre>TCP takes one round trip (0 to 120) and TLS takes another (120 to 240).' + src(RFC + '#section-2', 'RFC 8446 §2, Figure 1')},
+
+  {type: 'choice', topic: 'What is still readable (video 3:57)',
+   q: '<p>A listener on the same Wi-Fi only records, and never sends anything. Which part of a TLS 1.3 handshake can it read?</p>',
+   opts: ['The Server Hello and its share', 'The certificate and its public key', 'The signature and its covered messages'],
+   why: 'The two Hellos have to travel in the clear, because there is no key before them. Everything after the Server Hello is encrypted, the certificate included.' + src(RFC + '#section-1.2', 'RFC 8446 §1.2') + ',' + src(RFC + '#section-2', '§2, Figure 1')},
+
+  {type: 'choice', topic: 'Checking the name (video 2:41)',
+   q: '<p>A certificate is issued for <code>*.books.example</code>. The star stands for exactly one label. Which address passes the name check?</p>',
+   opts: ['api.books.example', 'eu.api.books.example', 'books.example'],
+   why: 'One label in place of the star: "api". The second address needs two, and the third has none.' + src(NAMES + '#section-6.3', 'RFC 9525 §6.3')},
+
+  {type: 'choice', topic: 'Checking the chain (video 2:47)',
+   q: '<p>A Node service calls an internal API. The API\'s certificate was signed by your company\'s own authority. The call fails:</p><pre>UNABLE_TO_GET_ISSUER_CERT_LOCALLY</pre><p>The dates and the name are right. What is the proper fix?</p>',
+   opts: ['Trust the company\'s root on that client', 'Renew the certificate with a later date', 'Add the missing hostname to the certificate'],
+   why: 'The chain does not lead to a root this client trusts. A client starts with a limited list of authorities, and the company\'s is not on it. Switching the check off would make it accept anybody.' + src('https://nodejs.org/api/tls.html#x509-certificate-error-codes', 'Node.js, X509 certificate error codes') + ',' + src(PKIX + '#section-3.2', 'RFC 5280 §3.2')},
+
+  {type: 'choice', topic: 'A copied certificate (video 2:55)',
+   q: '<p>A backup leaks with your API\'s certificate file, but not its private key. An attacker installs the certificate on their own server and sends your users there. What stops the browser?</p>',
+   opts: ['The signature on the handshake fails', 'The name in the certificate differs', 'The chain to its root breaks'],
+   why: 'It is a real certificate, so name, dates and chain all pass. Without the private key, nobody can sign this handshake.' + src(RFC + '#section-4.4.3', 'RFC 8446 §4.4.3')},
+
+  {type: 'choice', topic: 'What the signature covers (video 3:15)',
+   q: '<p>An attacker is between the browser and the real server. The attacker does two TLS handshakes: one with the browser, and one with the server. A, X and B are the public keys that are sent:</p><pre>browser  ── A ──&gt;  attacker  ── X ──&gt;  server\nbrowser  &lt;── X ──  attacker  &lt;── B ──  server</pre><p>The server signs the public keys from its own handshake. The attacker sends that signature and the server\'s real certificate to the browser. Why does the browser refuse the connection?</p>',
+   opts: ['The signature is for different public keys', 'The signature was made by the attacker', 'The certificate is from an unknown authority'],
+   why: 'The server saw X and B, so it signed X and B. The browser saw A and X, so the signature does not match. The attacker cannot make a new one for A and X, because that needs the server\'s private key.' + src(RFC + '#section-4.4.3', 'RFC 8446 §4.4.3') + ',' + src(RFC + '#appendix-E.1', 'Appendix E.1')},
+
+  {type: 'choice', topic: 'What the private key does (video 4:15)',
+   q: '<p>Your server only speaks TLS 1.3, with fresh key shares on every connection. Today its private key leaks. What does that give the attacker?</p>',
+   opts: ['Posing as the server in new connections', 'Reading the traffic recorded all last month', 'Reading the connections already open right now'],
+   why: 'The key signs, so whoever has it can prove to be you. It never locked any traffic, so past and open connections stay closed to them.' + src(RFC + '#appendix-E.1', 'RFC 8446, Appendix E.1')},
+
+  {type: 'fill', topic: 'What the handshakes cost (video 4:28)',
+   q: '<p>A client calls an API over HTTPS, with TLS 1.3. A round trip (there and back) takes <strong>100 ms</strong>. The server works for <strong>40 ms</strong> on each request.</p><p>How long does one request take, from the client\'s first message until the response starts to arrive? And if the client sends <strong>4 requests</strong>, one after the other, how much time does it save by using one connection for all 4, instead of a new connection for each?</p>',
+   fields: [{label: 'One request, new connection', ok: '340', unit: 'ms'}, {label: 'One request, connection already open', ok: '140', unit: 'ms'}, {label: 'Time saved over the 4 requests', ok: '600', unit: 'ms'}],
+   hint: 'A new connection needs one round trip for TCP and one for TLS, before the request. With one shared connection, only the first request needs them.',
+   why: 'Step by step:<pre>One request, new connection\n1. TCP handshake                     100 ms\n2. TLS handshake                   + 100 ms\n3. Request goes, response is back  + 100 ms\n4. Server works                    +  40 ms\n                                   = 340 ms\n\nOne request, connection already open\n1. Request goes, response is back    100 ms\n2. Server works                    +  40 ms\n                                   = 140 ms\n\nTime saved over the 4 requests\n3 requests skip TCP and TLS: 3 x 200 = 600 ms</pre>' + src(RFC + '#section-2', 'RFC 8446 §2, Figure 1') + ',' + src('https://hpbn.co/transport-layer-security-tls/#tls-handshake', 'HPBN, "TLS Handshake"')},
+
+  {type: 'recall', topic: 'Explaining the TLS handshake',
+   q: '<p>An interviewer asks: "What happens during the TLS handshake? And if the certificate is valid, why does the server also have to sign something?" Say it out loud, then write it in three or four sentences.</p>',
+   points: ['Both sides send a key share and compute the same secret, which never crosses the network. Fresh symmetric keys come from it.', 'The certificate ties the name to a public key. The client checks the name, the dates and the chain up to a trusted root.', 'Anyone can copy a certificate. The signature over this handshake proves the server holds the private key.', 'The private key only signs. The symmetric keys encrypt the traffic.', 'It costs one round trip in TLS 1.3, after TCP\'s own.']},
+]);
+</script>
+</body>
+</html>

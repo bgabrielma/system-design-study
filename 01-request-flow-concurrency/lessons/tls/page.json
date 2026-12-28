@@ -1,0 +1,28 @@
+{
+ "resumo": "TCP makes the connection reliable, not private. In one round trip, TLS 1.3 lets a browser and a server agree on a fresh key in the open, and makes the server prove it is the real one.",
+ "chapters": [
+  {"at": "Your browser", "label": "Read, change, pretend"},
+  {"at": "Think of mixing", "label": "A key nobody sends"},
+  {"at": "So the server has", "label": "The certificate, and what is checked"},
+  {"at": "All three pass", "label": "Why the certificate is not enough"},
+  {"at": "This is the TLS", "label": "The handshake in order"},
+  {"at": "The price is", "label": "The cost, and the attack again"}
+ ],
+ "concepts": [
+  {"at": "called Diffie-Hellman", "term": "Diffie-Hellman", "def": "Each side sends a mix, keeps its secret, and both reach the same shared secret. It never crosses the line."},
+  {"at": "ephemeral means", "term": "Ephemeral", "def": "New secrets for every connection, so new keys for every connection."},
+  {"at": "A certificate ties", "term": "Certificate", "def": "Ties a name to a public key, signed by an authority."},
+  {"at": "Because an authority signed", "term": "Chain and trusted list", "def": "An authority signed the certificate, and a root signed the authority: that is the chain. The root must be on the list that your browser or Node came with. A company's own root is not on it, so the connection fails until you add it."},
+  {"at": "checks three things", "term": "Name, dates, chain", "def": "The name I asked for, valid today, and signatures that lead up to a root I already trust."},
+  {"at": "And the chain: do", "term": "Certificate errors in Node", "def": "Extra, not said in the video. One error for each check:\nName: ERR_TLS_CERT_ALTNAME_INVALID → get a certificate with the right domain.\nDates: CERT_HAS_EXPIRED → renew the certificate.\nChain: UNABLE_TO_GET_ISSUER_CERT_LOCALLY → add that root to the list, with NODE_EXTRA_CA_CERTS."},
+  {"at": "signs the whole handshake", "term": "CertificateVerify", "def": "A signature over the handshake so far. It proves the server holds the private key."},
+  {"at": "everything is encrypted", "term": "After the Server Hello", "def": "Everything is encrypted, including the certificate."},
+  {"at": "It only signs", "term": "What the private key does", "def": "It signs. Fresh symmetric keys lock the traffic, so a later leak does not open today's traffic."},
+  {"at": "one more round trip", "term": "Handshake cost", "def": "One round trip on top of TCP's: 56 + 56 ms before the order can leave."}
+ ],
+ "quiz": [
+  {"q": "A server presents a valid certificate for the right name, but its signature over the handshake does not match. What does the browser know?", "opts": ["The certificate has expired since it was signed", "The other side has not proven it holds the key", "The certificate leads to a root nobody trusts"], "ok": 1, "why": "The certificate itself is fine, and anyone can have a copy. The signature is the proof of holding the private key, and it failed."},
+  {"q": "A round trip takes 80 ms and the server works for 20 ms. When do the first response bytes arrive on a new HTTPS connection with TLS 1.3?", "opts": ["180 ms", "260 ms", "340 ms"], "ok": 1, "why": "80 for TCP, 80 for TLS, then 80 + 20 for the request: 260 ms."},
+  {"q": "Someone records your TLS 1.3 traffic today and steals the server's private key next year. Can they read the recording?", "opts": ["Yes, the private key unlocks everything", "Only the half that the server sent", "No, the private key only signed"], "ok": 2, "why": "The private key only signed the handshake. The traffic was locked with keys made from fresh secrets on each side."}
+ ]
+}

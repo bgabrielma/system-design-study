@@ -1,0 +1,75 @@
+{
+ "title": "The TLS handshake",
+ "sub": "How a browser gets a private line to the right server",
+ "lang": "en",
+ "lines": [
+  {"id": "a1", "text": "Your browser is in New York. The API is in London. And the TCP connection between them is open."},
+  {"id": "a2", "text": "TCP made it reliable. It didn't make it private."},
+  {"id": "a3", "text": "The order still crosses networks you don't control: a coffee shop's Wi-Fi, a provider, a router halfway."},
+  {"id": "a4", "text": "An attacker on that path can read the order."},
+  {"id": "a5", "text": "They can change it. One item becomes a hundred."},
+  {"id": "a6", "text": "Or they can answer first, and pretend to be the API."},
+  {"id": "a7", "text": "Three problems. Let's fix them one at a time.", "concept": true},
+
+  {"id": "b1", "text": "Start with reading. Just lock the order with a key."},
+  {"id": "b2", "text": "But then both sides need the same key. And they've never met."},
+  {"id": "b3", "text": "If the browser sends the key, it crosses the same line. The attacker simply copies it."},
+  {"id": "b4", "text": "So they have to agree on a key without ever sending it.", "concept": true},
+
+  {"id": "c1", "text": "Think of mixing paint."},
+  {"id": "c2", "text": "The browser picks a secret color. It never leaves New York."},
+  {"id": "c3", "text": "The server picks its own. That one never leaves London."},
+  {"id": "c4", "text": "Both start from the same base color. That one is public."},
+  {"id": "c5", "text": "Each side stirs its secret into the base, and sends only the mix."},
+  {"id": "c6", "text": "The attacker sees both mixes go by. But paint doesn't unmix.", "concept": true},
+  {"id": "c7", "text": "Now each side adds its own secret to the mix it received."},
+  {"id": "c8", "text": "Same three ingredients. Same final color. And that color was never sent.", "concept": true},
+  {"id": "c9", "text": "With big numbers instead of paint, this is called Diffie-Hellman."},
+  {"id": "c10", "text": "The result is a shared secret, and both sides turn it into the same keys."},
+  {"id": "c11", "text": "The next connection picks new secrets, so it gets new keys. That's what ephemeral means.", "concept": true},
+
+  {"id": "d1", "text": "Now the order travels locked. The attacker reads only noise."},
+  {"id": "d2", "text": "And if they change a single byte, the server notices, and closes the connection.", "concept": true},
+  {"id": "d3", "text": "Two problems down. But the browser shares a key with whom?"},
+  {"id": "d4", "text": "The attacker can mix paint too. They answer first, with a mix of their own."},
+  {"id": "d5", "text": "Now the order is perfectly encrypted, and goes straight to the attacker.", "concept": true},
+
+  {"id": "e1", "text": "So the server has to prove who it is. First, it shows a certificate."},
+  {"id": "e2", "text": "A certificate ties a name to a public key.", "concept": true},
+  {"id": "e3", "text": "That key has a partner, the private key, which stays on the server."},
+  {"id": "e4", "text": "Why believe the certificate? Because an authority signed it. And a root signed the authority."},
+  {"id": "e5", "text": "The root is where it ends. The browser already trusts it, from a list it came with.", "concept": true},
+  {"id": "e6", "text": "So the browser checks three things. The name: is it the one I asked for?"},
+  {"id": "e7", "text": "The dates: is it valid today?"},
+  {"id": "e8", "text": "And the chain: do the signatures lead up to a root I trust?", "concept": true},
+
+  {"id": "f1", "text": "All three pass. Are we safe? Not yet."},
+  {"id": "f2", "text": "A certificate is public. The attacker can send an exact copy of the real one."},
+  {"id": "f3", "text": "Right name. Right dates. Right chain. Wrong server.", "concept": true},
+  {"id": "f4", "text": "The certificate says whose key it is. It doesn't say who is talking.", "concept": true},
+  {"id": "f5", "text": "But the attacker is missing one thing: the private key."},
+  {"id": "f6", "text": "So the real server signs the whole handshake so far, both mixes included, with that private key."},
+  {"id": "f7", "text": "The browser checks the signature with the public key from the certificate."},
+  {"id": "f8", "text": "If it matches, whoever sent this mix also holds the private key.", "concept": true},
+  {"id": "f9", "text": "The attacker can't make that signature. And an old one is useless: it covers different mixes.", "concept": true},
+
+  {"id": "g1", "text": "This is the TLS handshake."},
+  {"id": "g2", "text": "Here it is in order, in version 1.3. At 56 milliseconds, TCP is open."},
+  {"id": "g3", "text": "The browser sends a Client Hello, with its mix."},
+  {"id": "g4", "text": "The server answers with a Server Hello, and its own mix. From here on, everything is encrypted.", "concept": true},
+  {"id": "g5", "text": "Even the certificate. It comes right behind, already locked, together with the signature."},
+  {"id": "g6", "text": "At 112, the browser checks them, and sends Finished. The order goes right behind it.", "concept": true},
+  {"id": "g7", "text": "Now, a classic interview mistake. The private key does not encrypt the order. It only signs.", "concept": true},
+  {"id": "g8", "text": "The order is locked with the fresh keys. So if the private key leaks next year, today's traffic stays locked.", "concept": true},
+
+  {"id": "h1", "text": "The price is one more round trip. 56 milliseconds for TCP, and 56 more for TLS."},
+  {"id": "h2", "text": "Then the order needs its usual 96. The first bytes of the response are back at 208."},
+  {"id": "h3", "text": "On an open connection, it's still 96. You pay for both handshakes once.", "concept": true},
+
+  {"id": "i1", "text": "Now replay the attack."},
+  {"id": "i2", "text": "Read the order? Noise. Change it? Noticed. Pretend to be the API? No signature, and the browser walks away.", "concept": true},
+
+  {"id": "j1", "text": "In one sentence:"},
+  {"id": "j2", "text": "agree on a fresh key in the open, check the certificate, and make the server prove it holds the private key."}
+ ]
+}
