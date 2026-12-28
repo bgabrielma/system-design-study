@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: ACID</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="acid/video.html">Video</a></p>
+<h1>Practice: ACID</h1>
+<p>Questions 1 to 9 are about another case: a hotel with a PostgreSQL database. The table <code>hotels</code> holds <code>rooms_free</code>, and the table <code>bookings</code> gets one new row for each booking. A booking is one transaction with two writes: lower <code>rooms_free</code>, then insert the booking. In these questions, <code>rooms_free</code> starts at 1, there is no booking yet, and PostgreSQL has its default settings, unless the question says something else.</p>
+<p>Questions 10 to 17 are short cases from other systems. In each one, choose the letter of ACID that it is about. Question 18 is your own explanation. Answer from memory.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 18 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://www.postgresql.org/docs/current/tutorial-transactions.html">PostgreSQL tutorial, "Transactions"</a>. It is short, and it explains all-or-nothing, hidden unfinished work and the log on disk with one bank transfer.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const DOC = 'https://www.postgresql.org/docs/current/';
+const BREWER = 'https://www.infoq.com/articles/cap-twelve-years-later-how-the-rules-have-changed/';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'ACID', [
+  {type: 'choice', topic: 'A crash before the commit (video 0:52)',
+   q: '<p>Mia books the last room. Her transaction lowers <code>rooms_free</code> to 0. Then the database server crashes, before it inserts the booking. It starts again. What is in the database?</p>',
+   opts: ['1 free room, and no booking', '0 free rooms, and no booking', '0 free rooms, and 1 booking'],
+   why: 'The transaction never committed, so none of its writes are kept. That is atomicity.' + src(DOC + 'glossary.html#GLOSSARY-ATOMICITY', 'PostgreSQL glossary, "Atomicity"')},
+
+  {type: 'choice', topic: 'A crash after the commit (video 5:15)',
+   q: '<p>Mia\'s transaction commits, and the hotel confirms her booking. One second later the database server loses power. After the restart, her booking is there. Which guarantee is about surviving that crash?</p>',
+   opts: ['Durability', 'Atomicity', 'Consistency'],
+   why: 'Ask when the crash happens. Before the commit it is atomicity, and nothing is kept. After the commit it is durability, and everything is kept.' + src(DOC + 'glossary.html#GLOSSARY-DURABILITY', 'PostgreSQL glossary, "Durability"')},
+
+  {type: 'choice', topic: 'What happens before the confirmation (video 4:26)',
+   q: '<p>PostgreSQL has just confirmed Mia\'s commit. What did it do before that, so that her booking survives a loss of power?</p>',
+   opts: ['It forced the log of the changes onto the disk', 'It wrote all the changed tables to the disk', 'It kept a second copy of the changes in memory'],
+   why: 'The write-ahead log describes every change. fsync forces it onto the disk, and only then is the commit confirmed. Writing every changed place in the tables at each commit would cost more.' + src(DOC + 'wal-intro.html', 'PostgreSQL, "Write-Ahead Logging"')},
+
+  {type: 'choice', topic: 'A declared rule (video 1:49)',
+   q: '<p>The table has the constraint <code>CHECK (rooms_free >= 0)</code>. Because of a bug, a transaction first inserts a booking, and then tries to set <code>rooms_free</code> to -1. The transaction ends. What is kept?</p>',
+   opts: ['Nothing from this transaction', 'The booking, without the -1', 'The booking, and a 0 in place of -1'],
+   why: 'The write that breaks the rule fails with an error. After that error, the transaction can only roll back, so the booking is not kept either.' + src(DOC + 'ddl-constraints.html#DDL-CONSTRAINTS-CHECK-CONSTRAINTS', 'PostgreSQL, "Check Constraints"')},
+
+  {type: 'choice', topic: 'A rule the database can\'t check (video 2:37)',
+   q: '<p>The hotel has three rules. Two of them can be declared in the database. Which one can only be checked by the application?</p>',
+   opts: ['The card company accepted the guest\'s card', 'Every booking has the name of a guest', 'Every booking is for a hotel that exists'],
+   why: 'The database only knows its own data, not the answer of the card company. The other two are constraints: NOT NULL and FOREIGN KEY.' + src(DOC + 'ddl-constraints.html', 'PostgreSQL, "Constraints"')},
+
+  {type: 'choice', topic: 'Unfinished work is hidden (video 3:17)',
+   q: '<p>Mia\'s transaction has set <code>rooms_free</code> to 0, and has not committed yet. Now Leo, in another session, reads <code>rooms_free</code>. What does he get?</p>',
+   opts: ['1, the last committed value', '0, the value that Mia wrote', 'An error, until Mia commits'],
+   why: 'Isolation hides unfinished work. Leo\'s read sees only the data that was committed before it started.' + src(DOC + 'transaction-iso.html#XACT-READ-COMMITTED', 'PostgreSQL, "Read Committed Isolation Level"')},
+
+  {type: 'choice', topic: 'Losing the whole machine (video 5:48)',
+   q: '<p>Mia\'s booking is committed and confirmed. Then the first database server is destroyed. The replica takes over, and her booking is missing. Which choice, made before, would have prevented this?</p>',
+   opts: ['The commit waits until the replica has the change', 'The commit waits until the local disk has the log', 'The table declares a constraint for each booking'],
+   why: 'That is synchronous replication. The price is that each commit takes longer. The local log did its job, but it was lost with the machine.' + src(DOC + 'warm-standby.html#SYNCHRONOUS-REPLICATION', 'PostgreSQL, "Synchronous Replication"')},
+
+  {type: 'choice', topic: 'What a rollback can\'t undo (video 6:15)',
+   q: '<p>The code opens a transaction, inserts Mia\'s booking, and sends her a confirmation email. Then the transaction rolls back. What is the result?</p>',
+   opts: ['She has the email, but there is no booking', 'She has no email, and there is no booking', 'She has the email, and there is a booking'],
+   why: 'ACID protects one transaction inside one database. The email is outside, so the rollback doesn\'t undo it.' + src(DOC + 'glossary.html#GLOSSARY-ROLLBACK', 'PostgreSQL glossary, "Rollback"')},
+
+  {type: 'choice', topic: 'The C of ACID and the C of CAP (video 6:50)',
+   q: '<p>Mia\'s booking is committed. The first server says 0 free rooms. A replica doesn\'t have the change yet, so it says 1. The only declared rule is that <code>rooms_free</code> can\'t go below zero. Which C is broken at this moment?</p>',
+   opts: ['The C of CAP: a read gives an old value', 'The C of ACID: a declared rule is broken', 'Both of them: the two servers disagree'],
+   why: 'One is an allowed value, so no declared rule is broken. But the C of CAP means that every read gives the latest write, as if there were only one copy.' + src(BREWER, 'Brewer, "CAP Twelve Years Later"')},
+
+  {type: 'choice', topic: 'Which letter: sold out by mistake (video 3:04)',
+   q: '<p>A transaction lowers the stock of a game to 0. Another buyer reads that 0 and leaves the shop. Then the first transaction rolls back, and the stock is 1 again. Which guarantee was missing?</p>',
+   opts: ['Isolation', 'Atomicity', 'Consistency', 'Durability'],
+   why: 'The buyer saw unfinished work of another transaction. Isolation hides it until the commit.' + src(DOC + 'transaction-iso.html', 'PostgreSQL, "Transaction Isolation"')},
+
+  {type: 'choice', topic: 'Which letter: two loans for one book (video 1:58)',
+   q: '<p>A library declares a rule in the database: the same book can\'t be in two open loans. A second loan for that book fails with an error. Which guarantee is this?</p>',
+   opts: ['Consistency', 'Atomicity', 'Isolation', 'Durability'],
+   why: 'The rule is declared in the database as a unique constraint, and the write that breaks it is refused.' + src(DOC + 'ddl-constraints.html', 'PostgreSQL, "Constraints"')},
+
+  {type: 'choice', topic: 'Which letter: a transfer with an error (video 1:19)',
+   q: '<p>A transfer takes 50 euros from Rui, and then has to add 50 euros to Sara. The second write fails with an error, and Rui has his 50 euros back. Which guarantee undid the first write?</p>',
+   opts: ['Atomicity', 'Consistency', 'Isolation', 'Durability'],
+   why: 'All of the writes are kept, or none. The second one failed, so the first one is undone too.' + src(DOC + 'glossary.html#GLOSSARY-ATOMICITY', 'PostgreSQL glossary, "Atomicity"')},
+
+  {type: 'choice', topic: 'Which letter: only in the log (video 4:41)',
+   q: '<p>An order is committed and confirmed. It is in the log on disk, but not in the table on disk yet. The server crashes. After the restart, the order is there. Which guarantee is this?</p>',
+   opts: ['Durability', 'Atomicity', 'Consistency', 'Isolation'],
+   why: 'The crash came after the commit. The database reads the log and applies the change again.' + src(DOC + 'wal-intro.html', 'PostgreSQL, "Write-Ahead Logging"')},
+
+  {type: 'choice', topic: 'Which letter: a product that does not exist (video 2:08)',
+   q: '<p>An order for product 99 is saved, but there is no product 99. Nobody had declared a foreign key. Which guarantee depends on declaring that rule?</p>',
+   opts: ['Consistency', 'Atomicity', 'Isolation', 'Durability'],
+   why: 'The database keeps only the rules that you declare. With the foreign key, this order would fail.' + src(DOC + 'ddl-constraints.html#DDL-CONSTRAINTS-FK', 'PostgreSQL, "Foreign Keys"')},
+
+  {type: 'choice', topic: 'Which letter: a report during a write (video 3:17)',
+   q: '<p>A clinic runs a report that adds up all invoices. At the same moment, another transaction has inserted three invoices, but has not committed. The report does not count them. Which guarantee is this?</p>',
+   opts: ['Isolation', 'Atomicity', 'Consistency', 'Durability'],
+   why: 'Nothing failed and nothing was undone. It is about what others can see before the commit.' + src(DOC + 'transaction-iso.html#XACT-READ-COMMITTED', 'PostgreSQL, "Read Committed Isolation Level"')},
+
+  {type: 'choice', topic: 'Which letter: faster commits (video 5:01)',
+   q: '<p>To get faster commits, a team turns off the wait for the disk. After a crash, the last confirmed orders are gone. Which guarantee did the team give up?</p>',
+   opts: ['Durability', 'Atomicity', 'Consistency', 'Isolation'],
+   why: 'Those orders were committed and confirmed, and a crash still lost them.' + src(DOC + 'wal-async-commit.html', 'PostgreSQL, "Asynchronous Commit"')},
+
+  {type: 'choice', topic: 'Which letter: stock lowered, no order (video 0:44)',
+   q: '<p>The code lowers the stock and then inserts the order, without a transaction. The server crashes between the two writes. The stock is lower, and there is no order. Which guarantee would one transaction have given?</p>',
+   opts: ['Atomicity', 'Consistency', 'Isolation', 'Durability'],
+   why: 'With one transaction, a crash in the middle keeps none of the writes.' + src(DOC + 'glossary.html#GLOSSARY-ATOMICITY', 'PostgreSQL glossary, "Atomicity"')},
+
+  {type: 'recall', topic: 'Explaining ACID',
+   q: '<p>An interviewer asks: "What does ACID give you, and what does it not give you?" Say it out loud, then write it. Use one failure for each letter, and at least two limits.</p>',
+   points: ['Atomicity: without it, a crash in the middle leaves half a booking. With it, all the writes are kept, or none.', 'Consistency: the declared rules hold, for example no number below zero. Rules that the database can\'t check are the application\'s job.', 'Isolation: without it, another session acts on a value that is rolled back later. Unfinished work stays hidden. It has levels, and two buyers can still get in conflict.', 'Durability: a confirmed commit survives a crash, because the log is on disk first. The cost is that each commit waits for the disk.', 'Limit: one machine. If it is destroyed, you need a replica or a backup, and an asynchronous replica can miss the last commits.', 'Limit: one database. A rollback can\'t undo a card charge, an email or the work of another service.', 'Its C is not the C of CAP. And ACID is not only for relational databases: MongoDB and DynamoDB have ACID transactions too.', 'Where an old value is fine, such as the number on a page, eventual consistency is enough, if the purchase checks the real value.']},
+]);
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+{
+ "resumo": "ACID is four guarantees for one transaction in one database. For each letter: what breaks without it, and how PostgreSQL prevents it. Then the limits: a lost machine, other systems, and the C of CAP.",
+ "chapters": [
+  {"at": "An interviewer", "label": "What breaks without each letter"},
+  {"at": "First, atomicity", "label": "Atomicity"},
+  {"at": "Next, consistency", "label": "Consistency"},
+  {"at": "Third, isolation", "label": "Isolation"},
+  {"at": "Last, durability", "label": "Durability"},
+  {"at": "But that log", "label": "When the machine is lost"},
+  {"at": "Next, what acid", "label": "What ACID does not cover"},
+  {"at": "Now a classic", "label": "The C of CAP, BASE and NoSQL"},
+  {"at": "So here is", "label": "In an interview"}
+ ],
+ "concepts": [
+  {"at": "Atomicity means", "term": "Atomicity", "def": "All or nothing. The old version of a row stays, and the new one counts only after a commit."},
+  {"at": "called a constraint", "term": "Consistency", "def": "The rules declared in the database hold. A declared rule is a constraint: CHECK, UNIQUE, FOREIGN KEY, NOT NULL."},
+  {"at": "your application's job", "term": "Rules it can't check", "def": "The database knows only declared rules about its own data. The rest is the application's job."},
+  {"at": "With isolation", "term": "Isolation", "def": "Unfinished work is hidden from the other sessions."},
+  {"at": "a snapshot", "term": "Snapshot", "def": "The committed data at one moment. By default, each read gets a new one."},
+  {"at": "the write-ahead", "term": "Write-ahead log", "def": "A file on disk that describes every change, written before the tables on disk are."},
+  {"at": "F-sync", "term": "fsync", "def": "Forces the data onto the disk. By default, the commit is confirmed only after that."},
+  {"at": "Before the commit", "term": "Before or after the commit", "def": "A crash before it: atomicity, nothing is kept. A crash after it: durability, everything is kept."},
+  {"at": "asynchronous", "term": "Asynchronous replication", "def": "The commit doesn't wait for the replica, so the last commits can be lost with the first server."},
+  {"at": "inside one database", "term": "The border of ACID", "def": "One transaction, one database. A rollback can't undo a card charge or an email."},
+  {"at": "the C of cap", "term": "The C of CAP", "def": "Every read gives the latest write, as if there were one copy. The C of ACID is about declared rules."},
+  {"at": "That's eventual consistency", "term": "Eventual consistency", "def": "When no new writes arrive, all the copies end up with the same value."}
+ ],
+ "quiz": [
+  {"q": "A gym keeps places_left for each class. A booking is one transaction with two writes: lower places_left, then insert the booking. The database server crashes between the two writes. What is there after the restart?", "opts": ["Only the first write", "Both of the writes", "Neither of the writes"], "ok": 2, "why": "There was no commit, so nothing of the transaction is kept. That is atomicity."},
+  {"q": "One session has set places_left to 0, and has not committed. Another session reads places_left in PostgreSQL, with the default settings. What does it get?", "opts": ["The last committed value", "The new value, 0", "An error, until the commit"], "ok": 0, "why": "Unfinished work is hidden. The read sees a snapshot of the data that was committed before it started."},
+  {"q": "The gym confirms a booking. A moment later, the database server is destroyed, and an asynchronous replica takes over. What can happen?", "opts": ["The booking is there, because it was committed", "The booking is missing, although it was committed", "The booking is there, but its place is not taken"], "ok": 1, "why": "With asynchronous replication, the commit doesn't wait for the replica. The last commits can be lost with the first server."}
+ ]
+}
