@@ -1,0 +1,46 @@
+{
+ "title": "Worker threads",
+ "sub": "Moving CPU work off the main thread",
+ "lang": "en",
+ "lines": [
+  {"id": "a1", "text": "The report computes for two seconds, on the only thread that runs your JavaScript."},
+  {"id": "a2", "text": "Order 42 needs 40 milliseconds. It waits almost two seconds."},
+  {"id": "a2b", "text": "Async doesn't help, as you saw. It stays on the same thread."},
+  {"id": "a3", "text": "But look at the machine. It has eight cores. Your JavaScript is using one."},
+  {"id": "a4", "text": "So give the report a thread of its own.", "concept": true},
+
+  {"id": "b1", "text": "That's a worker thread."},
+  {"id": "b2", "text": "Same process, but it has its own JavaScript thread, its own event loop, and its own memory.", "concept": true},
+  {"id": "b3", "text": "Don't mix it up with the threads that Lib U V already has. Those do Node's built-in work, like reading files or hashing a password."},
+  {"id": "b4", "text": "They don't run your JavaScript. A worker does.", "concept": true},
+
+  {"id": "c1", "text": "Now replay it."},
+  {"id": "c2", "text": "At zero, the report comes in. The main thread doesn't compute it. It sends a message to the worker, with one call, post message. And it goes back to its event loop."},
+  {"id": "c3", "text": "At 100 milliseconds, order 42 comes in. The main thread is free. 40 milliseconds later, it's answered."},
+  {"id": "c4", "text": "All this time, the worker is computing. At two seconds it sends a message back, with the total. And the main thread answers the report.", "concept": true},
+  {"id": "c5", "text": "The order went from 1,940 milliseconds to 40. The report still takes two seconds."},
+  {"id": "c6", "text": "A worker doesn't make the work faster. It moves it out of the way."},
+  {"id": "c7", "text": "To make the report itself faster, you would have to split it, and give each piece to a different worker.", "concept": true},
+
+  {"id": "d1", "text": "Why messages? Because the worker can't see your variables. What you send is copied. And a function can't be sent at all."},
+  {"id": "d2", "text": "For a small object, that's nothing. For 100 megabytes of sales, the main thread stops to copy, and now you hold them twice.", "concept": true},
+  {"id": "d3", "text": "So you can transfer the buffer instead. Nothing is copied. It moves to the worker, and on your side it's empty.", "concept": true},
+  {"id": "d4", "text": "Or you can share it. A shared array buffer is one piece of memory that both threads see."},
+  {"id": "d5", "text": "But then both can write to it at the same time, and keeping that safe is your job.", "concept": true},
+
+  {"id": "e1", "text": "So, one new worker for every report?"},
+  {"id": "e2", "text": "Starting one isn't free. Measured here: about 30 milliseconds, and 12 megabytes. Every time."},
+  {"id": "e3", "text": "And 100 reports would mean 100 workers, fighting for eight cores.", "concept": true},
+  {"id": "e4", "text": "Instead, start a few, once, and keep them. A report goes to a free worker. If they're all busy, it waits in line."},
+  {"id": "e5", "text": "That's a worker pool. Its size is about the number of cores. More workers than that can't compute more."},
+  {"id": "e6", "text": "And if the line never gets shorter, you need more machines, not more workers.", "concept": true},
+
+  {"id": "f1", "text": "And order 42? Should that go to a worker too?"},
+  {"id": "f2", "text": "No. It's only waiting for the database, and waiting doesn't need a thread. In a worker, it would just wait somewhere else."},
+  {"id": "f2b", "text": "Hashing a password? Node's async version already runs on Lib U V's threads. No worker needed."},
+  {"id": "f3", "text": "Workers are for computing.", "concept": true},
+
+  {"id": "g1", "text": "In one sentence:"},
+  {"id": "g2", "text": "waiting stays on the event loop, computing goes to a small pool of workers, and messages connect the two."}
+ ]
+}

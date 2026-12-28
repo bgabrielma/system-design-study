@@ -1,0 +1,27 @@
+{
+ "resumo": "A worker is a second thread that runs your JavaScript. It does not make CPU work faster: it moves it away from the thread that serves everybody, so one slow report no longer freezes every other request.",
+ "chapters": [
+  {"at": "The report computes", "label": "One thread is stuck, seven cores are free"},
+  {"at": "That's a worker thread", "label": "Its own thread, loop and memory"},
+  {"at": "Now replay", "label": "Replay: the order takes 40 ms"},
+  {"at": "Why messages", "label": "Copy, transfer or share"},
+  {"at": "So, one new", "label": "A pool, not one per request"},
+  {"at": "And order 42?", "label": "What does not need a worker"}
+ ],
+ "concepts": [
+  {"at": "with one call, post", "term": "The code", "def": "Extra, not shown in the video.\nconst worker = new Worker('./report.js') starts the thread.\nworker.postMessage(data) sends it a message.\nworker.on('message', fn) receives the result."},
+  {"at": "a worker thread", "term": "Worker thread", "def": "A second thread for your JavaScript, in the same process, with its own event loop and memory. Node creates it: it is not part of the JavaScript language."},
+  {"at": "the threads that Lib", "term": "libuv's threads", "def": "They do Node's built-in work, such as files and hashing. They do not run your JavaScript."},
+  {"at": "doesn't make the work", "term": "Not faster", "def": "The report still takes 2 seconds. The other requests stop waiting for it."},
+  {"at": "is copied. And", "term": "Copy", "def": "The default for messages. Big data costs time on the thread that sends it, and memory twice. A function cannot be sent: it gives an error. An object of your own class arrives as a plain object, without its methods."},
+  {"at": "transfer the buffer", "term": "Transfer", "def": "The buffer moves without a copy. The sender can no longer use it. In code: worker.postMessage(data, [data.buffer])."},
+  {"at": "A shared array", "term": "SharedArrayBuffer", "def": "One piece of memory that both threads see. Keeping writes safe is your job."},
+  {"at": "a worker pool", "term": "Worker pool", "def": "A few workers, started once and kept: about one per core. If all are busy, work waits in line."},
+  {"at": "waiting doesn't need", "term": "I/O work", "def": "Waiting needs no thread. A worker does not make a database answer sooner."}
+ ],
+ "quiz": [
+  {"q": "An image endpoint resizes photos in plain JavaScript, 800 ms each. After you move it to a worker, what changes first?", "opts": ["Each resize takes about 400 ms", "Other requests stop waiting for the resize", "The photos no longer use memory"], "ok": 1, "why": "The resize is the same work on another thread. The main thread is free, so everybody else is served meanwhile."},
+  {"q": "A machine has 4 cores. Your pool has 40 workers and the reports are not faster than with 4. Why?", "opts": ["Four cores can only compute four things at a time", "Messages between threads are limited to four", "Node starts at most four workers"], "ok": 0, "why": "More workers than cores cannot compute more. They only take turns, and use more memory."},
+  {"q": "You send a 200 MB buffer to a worker and never need it again on the main thread. What do you do?", "opts": ["Send it as it is", "Turn it into JSON first", "Put it in the transfer list"], "ok": 2, "why": "Transferring moves the buffer without copying it. The main thread loses it, which is fine here."}
+ ]
+}

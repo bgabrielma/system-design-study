@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: worker threads</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="worker-threads/video.html">Video</a></p>
+<h1>Practice: worker threads</h1>
+<p>Ten questions, new cases. Answer from memory, without going back to the video. The goal is the interview answer to "one endpoint freezes your Node API: what do you do?" and to its follow-ups.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 10 is what earns a learning record. Then do the lab: freeze a server, and fix it with a worker you write yourself.</p>
+<p>To read more: <a href="https://nodejs.org/learn/asynchronous-work/dont-block-the-event-loop#offloading">Node.js, "Don't Block the Event Loop", the part on offloading</a>. It is short, and it explains when moving work is worth its price. That guide says "Worker Pool" for libuv's own threads.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const WT = 'https://nodejs.org/api/worker_threads.html';
+const LOOP = 'https://nodejs.org/learn/asynchronous-work/dont-block-the-event-loop';
+const POST = WT + '#portpostmessagevalue-transferlist';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'Worker threads', [
+  {type: 'choice', topic: 'Worker threads or libuv\'s threads (video 0:34)',
+   q: '<p>Your API has two slow endpoints:</p><ul><li>One hashes passwords with Node\'s async <code>crypto</code> function.</li><li>One calculates a price list in your own JavaScript loop, for 1.5 seconds.</li></ul><p>Which one needs a worker thread?</p>',
+   opts: ['Only the price list loop', 'Only the password hashing', 'Both endpoints need one'],
+   why: 'Node\'s async hashing already runs on libuv\'s threads, so your thread is free. Your own loop runs on the main thread, and only a worker can move it away.' + src(LOOP + '#what-code-runs-on-the-worker-pool', 'Node.js, "What code runs on the Worker Pool?"')},
+
+  {type: 'fill', topic: 'The timeline (video 0:49)',
+   q: '<p>At 0 ms, <code>GET /export</code> starts a calculation in JavaScript that takes <strong>3,000 ms</strong>. At <strong>500 ms</strong>, <code>GET /users/9</code> arrives. It only needs <strong>25 ms</strong> of database time.</p><p>How long does the user of <code>/users/9</code> wait, from the moment the request arrives until the answer?</p>',
+   fields: [{label: 'If the export runs on the main thread', ok: '2525', unit: 'ms'}, {label: 'If the export runs in a worker', ok: '25', unit: 'ms'}],
+   hint: 'On the main thread, /users/9 cannot start until the export ends at 3,000 ms. It arrived at 500 ms.',
+   why: 'Step by step:<pre>Export on the main thread\n1. Waits for the export to end   3000 - 500 = 2500 ms\n2. Its own database time                    +   25 ms\n                                            = 2525 ms\n\nExport in a worker\n1. The main thread is free                       0 ms\n2. Its own database time                    +   25 ms\n                                            =   25 ms</pre>' + src(LOOP + '#offloading', 'Node.js, "Offloading"')},
+
+  {type: 'choice', topic: 'What a worker does not change (video 1:27)',
+   q: '<p>You move the calculation of <code>GET /export</code> from the main thread to one worker. It took 3 seconds before. How long does <code>/export</code> itself take now?</p>',
+   opts: ['About 3 seconds, the work is the same', 'About 1.5 seconds, two threads share it', 'Almost nothing, the worker is faster'],
+   why: 'One worker is still one thread doing all the work. The other requests are faster, not the export. To make the export faster, you would split it between several workers.' + src(LOOP + '#offloading', 'Node.js, "Offloading"')},
+
+  {type: 'choice', topic: 'Messages are copied (video 1:39)',
+   q: '<p>The main thread sends an object to a worker:</p><pre>const stats = { total: 0 };\nworker.postMessage(stats);</pre><p>The worker receives it and changes <code>total</code> to 90. What is <code>stats.total</code> on the main thread now?</p>',
+   opts: ['Still 0, the worker has a copy', 'Now 90, both threads share it', 'Undefined, it moved to the worker'],
+   why: 'What you send is copied, so the worker changed its own copy. To give you the 90, it has to send a message back.' + src(POST, 'Node.js, <code>port.postMessage()</code>')},
+
+  {type: 'choice', topic: 'Copy, transfer or share (video 1:57)',
+   q: '<p>You need to send 100 MB of data to a worker. Copying it takes time and uses the memory twice. You will not need the data on the main thread any more. What do you do?</p>',
+   opts: ['Transfer it, so it moves without a copy', 'Share it, so both threads can write', 'Copy it, because nothing else is possible'],
+   why: 'A transfer moves the buffer to the worker without copying it. On the main thread it is empty afterwards, which is fine here. In code, you name the buffer in a second argument: <code>worker.postMessage(data, [data.buffer])</code>. Sharing also avoids the copy, but then you have to keep the writes safe.' + src(POST, 'Node.js, <code>port.postMessage()</code>')},
+
+  {type: 'choice', topic: 'What cannot be sent (video 1:39)',
+   q: '<p>You try to send an object that has a function inside:</p><pre>worker.postMessage({ total: 5, format: () => \'5 EUR\' });</pre><p>What happens?</p>',
+   opts: ['An error, functions cannot be sent', 'The worker gets both, total and format', 'The worker gets only the total'],
+   why: 'Only data can be copied to another thread, so <code>postMessage</code> throws an error (<code>DataCloneError</code>). Send only the data, and keep the function in the file of the worker.' + src(POST, 'Node.js, <code>port.postMessage()</code>')},
+
+  {type: 'choice', topic: 'One worker for every task (video 2:20)',
+   q: '<p>Your API runs a small calculation of <strong>2 ms</strong>, 300 times a second. Someone starts a new worker each time. Starting a worker takes about <strong>30 ms</strong>. What is the problem?</p>',
+   opts: ['Starting takes longer than the calculation', 'Workers cannot run small calculations', 'The main thread has to do it again'],
+   why: 'Each 2 ms of work now costs 30 ms more, just to start. With a worker pool, the workers start once and are used again.' + src(WT + '#worker-threads', 'Node.js, Worker threads, introduction')},
+
+  {type: 'fill', topic: 'A pool and its line (video 2:34)',
+   q: '<p>A pool has <strong>4 workers</strong>. <strong>10 reports</strong> arrive at the same time, and each one needs <strong>3 seconds</strong> of calculation. A worker does one report at a time, and then takes the next one in line.</p><p>How many seconds after they arrive are these reports finished?</p>',
+   fields: [{label: 'The first 4 reports', ok: '3', unit: 's'}, {label: 'The last report', ok: '9', unit: 's'}],
+   hint: 'The pool does 4 reports, then 4 more, then the last 2. Each group takes 3 seconds.',
+   why: 'Step by step:<pre>0 to 3 s   reports 1 to 4\n3 to 6 s   reports 5 to 8\n6 to 9 s   reports 9 and 10</pre>The main thread is free all the time, but the last report waits in line. (The machine needs at least 4 free cores for this.)' + src(LOOP + '#some-suggestions-for-offloading', 'Node.js, "Some suggestions for offloading"')},
+
+  {type: 'choice', topic: 'Workers do not help waiting (video 2:55)',
+   q: '<p>An endpoint calls three other APIs, one after the other. Each one takes 300 ms to answer, so the endpoint takes 900 ms. It calculates almost nothing. Someone moves it to a worker. How long does it take now?</p>',
+   opts: ['About 900 ms, it still waits', 'About 300 ms, it runs in parallel', 'About 450 ms, two threads share it'],
+   why: 'The time is spent waiting for the APIs, and waiting is not shorter on another thread. What helps here is <code>Promise.all</code>: the three waits happen at the same time, about 300 ms, and no worker is needed.' + src(WT + '#worker-threads', 'Node.js, Worker threads, introduction')},
+
+  {type: 'recall', topic: 'Explaining how to fix a frozen Node API',
+   q: '<p>An interviewer asks: "One endpoint computes for two seconds, and your whole Node API freezes. How do you fix it, and what does the fix cost?" Say it out loud, then write it in three or four sentences.</p>',
+   points: ['The computation holds the one thread that runs JavaScript, and <code>async</code> does not change that.', 'Move it to a worker thread: its own thread, event loop and memory. The main thread stays free for the other requests.', 'The computation itself does not get faster.', 'Data is copied between threads, unless you transfer it or share it.', 'Use a pool of about one worker for each core, not one worker for each request.']},
+]);
+</script>
+</body>
+</html>
