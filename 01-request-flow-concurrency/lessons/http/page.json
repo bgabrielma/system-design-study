@@ -1,0 +1,26 @@
+{
+ "resumo": "Every HTTP request stands on its own: it says what it wants and who is asking. That is why any server can answer it, and why a client has to know which requests can be sent twice.",
+ "chapters": [
+  {"at": "The connection to London", "label": "One request, one response"},
+  {"at": "The first digit", "label": "Who has to act: the status"},
+  {"at": "One second later", "label": "401, and why HTTP is stateless"},
+  {"at": "Add a second", "label": "Any server can answer"},
+  {"at": "Now go back", "label": "The lost answer: send it again?"},
+  {"at": "The fix is", "label": "Idempotency keys"}
+ ],
+ "concepts": [
+  {"at": "first digit", "term": "Status class", "def": "2xx worked, 3xx one more step, 4xx problem in the request, 5xx the server failed."},
+  {"at": "Not four oh three", "term": "401 vs 403", "def": "401: valid credentials are missing. 403: understood, and refused."},
+  {"at": "stateless.", "term": "Stateless", "def": "Each request makes sense alone. The connection does not change what it means."},
+  {"at": "goes in a store", "term": "Shared session store", "def": "Sessions live outside the servers, so any server can answer any user."},
+  {"at": "both look", "term": "Lost answer", "def": "No response does not mean that nothing happened. The order may exist."},
+  {"at": "called safe", "term": "Safe method", "def": "It only reads, such as GET. Everything safe is also idempotent."},
+  {"at": "called idempotent", "term": "Idempotent method", "def": "Once or many times, the same effect on the server: GET, PUT, DELETE. Not POST."},
+  {"at": "an idempotency key", "term": "Idempotency key", "def": "A random key sent with a POST. The server recognises a repeat and returns the first answer."}
+ ],
+ "quiz": [
+  {"q": "A client calls PUT /users/8 to set an email, and gets a timeout. What can it do?", "opts": ["Send the same PUT again", "Give up, because the first one may have worked", "Send a POST instead"], "ok": 0, "why": "PUT is idempotent: setting the same email twice ends in the same state, even if the first request worked."},
+  {"q": "Users are signed out at random since you added a third server. What is the most likely cause?", "opts": ["HTTP connections are closed too early", "Each server keeps its sessions in its own memory", "The tokens are sent in a header"], "ok": 1, "why": "HTTP lets any server take any request, but a session in one server's memory is unknown to the others."},
+  {"q": "An API answers 400 to your request. Your code sends it again, unchanged, five times. What do you expect?", "opts": ["One of them works", "The API answers 503 instead", "The same 400 each time"], "ok": 2, "why": "4xx says that the problem is in the request. Until you change it, there is no reason for a different answer."}
+ ]
+}

@@ -1,0 +1,52 @@
+{
+ "title": "HTTP request and response",
+ "sub": "Why every request stands on its own",
+ "lang": "en",
+ "lines": [
+  {"id": "a1", "text": "The connection to London is open, and encrypted."},
+  {"id": "a2", "text": "Now the browser can finally ask for something: Post, slash orders."},
+  {"id": "a3", "text": "That's the first line of the request. The method says what to do. The path says where."},
+  {"id": "a4", "text": "Then come the headers. The host it's for, the format of the body, and a token that says who is asking."},
+  {"id": "a5", "text": "And then the body, which is the order itself: one keyboard.", "concept": true},
+  {"id": "a6", "text": "The server works for 40 milliseconds, and answers in the same shape."},
+  {"id": "a7", "text": "A status: two oh one, created. A header that says where the new order lives. And a body.", "concept": true},
+
+  {"id": "b1", "text": "The first digit of that status tells you who has to act."},
+  {"id": "b2", "text": "Two: it worked. Three: one more step, often at another address."},
+  {"id": "b3", "text": "Four: the problem is in your request. Usually, change it before you try again."},
+  {"id": "b4", "text": "Five: the server failed, on a request that looked fine. The same one may work later.", "concept": true},
+
+  {"id": "c1", "text": "One second later. Same browser, same connection. It asks for order 42."},
+  {"id": "c2", "text": "But it forgets the token. And the server answers: four oh one. Who are you?"},
+  {"id": "c2b", "text": "Not four oh three. That would mean: I understood you, and you still can't."},
+  {"id": "c3", "text": "They spoke a second ago. How can it not know?"},
+  {"id": "c4", "text": "Because every request has to make sense alone. Sharing a connection doesn't change what it means."},
+  {"id": "c5", "text": "HTTP is stateless.", "concept": true},
+  {"id": "c6", "text": "That doesn't mean the server stores nothing. Order 42 is in the database. It means the protocol remembers nothing between requests."},
+  {"id": "c7", "text": "So identity travels with every request, in a cookie or a token. Both are just headers.", "concept": true},
+  {"id": "c8", "text": "And that buys you something. Add a second server."},
+  {"id": "c9", "text": "The request carries everything it needs, so either one can answer."},
+  {"id": "c10", "text": "Unless the first one keeps your session in its own memory. Then the second one asks again: who are you?"},
+  {"id": "c11", "text": "So the session goes in a store that both can read.", "concept": true},
+
+  {"id": "d1", "text": "Now go back to that Post, and break it."},
+  {"id": "d2", "text": "The server creates order 42, and sends the answer. Then the connection drops."},
+  {"id": "d3", "text": "Did the request get lost, or the answer? From New York, both look the same."},
+  {"id": "d3b", "text": "The order may exist, or it may not.", "concept": true},
+  {"id": "d4", "text": "Suppose the browser sends it again. The server does what it's told, and creates order 43."},
+  {"id": "d5", "text": "One click, two keyboards.", "concept": true},
+  {"id": "d6", "text": "So what can you send twice? Get only reads. Nothing changes on the server. That's called safe."},
+  {"id": "d7", "text": "Put says: make order 42 look like this. Once or five times, it ends up the same. That's called idempotent.", "concept": true},
+  {"id": "d8", "text": "Delete, too. The second answer may be different, but the order is just as gone."},
+  {"id": "d9", "text": "Everything safe is also idempotent. But Post is neither, so a client shouldn't repeat it on its own.", "concept": true},
+
+  {"id": "e1", "text": "The fix is to make the repeat recognizable. The browser picks a random key, and sends it with the order."},
+  {"id": "e2", "text": "The answer gets lost again. So it repeats the Post, with the same key."},
+  {"id": "e3", "text": "The server has seen that key. It creates nothing, and sends back the saved answer: order 42.", "concept": true},
+  {"id": "e4", "text": "That's an idempotency key. HTTP won't do it for you. Your server has to."},
+  {"id": "e5", "text": "And a new click gets a new key. Otherwise, a second real order would never happen.", "concept": true},
+
+  {"id": "f1", "text": "In one sentence:"},
+  {"id": "f2", "text": "every request stands alone. So any server can take it, but only an idempotent one can be repeated blindly."}
+ ]
+}

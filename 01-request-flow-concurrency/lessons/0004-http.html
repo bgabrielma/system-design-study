@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: HTTP request and response</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="http/video.html">Video</a></p>
+<h1>Practice: HTTP request and response</h1>
+<p>Ten questions, new cases. Answer from memory, without going back to the video. The goal is the interview answer to "what does stateless mean?" and "the response got lost: can the client send the request again?"</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 10 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2">RFC 9110 §9.2, "Common Method Properties"</a>. Two pages, in the words of the standard: what safe and idempotent mean, and when a client may repeat a request.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const RFC = 'https://www.rfc-editor.org/rfc/rfc9110.html';
+const DRAFT = 'https://www.ietf.org/archive/id/draft-ietf-httpapi-idempotency-key-header-07.html';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'HTTP request and response', [
+  {type: 'choice', topic: 'The first digit (video 0:40)',
+   q: '<p>A partner API answers with status <strong>471</strong>. Your HTTP client has never seen that code. How should it treat the response?</p>',
+   opts: ['As a 400, a request problem', 'As a 500, a server problem', 'As a 200, a normal success'],
+   why: 'A client must understand the class from the first digit, and treat an unknown code like the x00 of that class.' + src(RFC + '#section-15', 'RFC 9110 §15')},
+
+  {type: 'choice', topic: 'Reacting to a 5xx (video 0:54)',
+   q: '<p>A nightly job calls an API and gets this:</p><pre>GET /invoices/7\n\n503 Service Unavailable\nRetry-After: 30</pre><p>What should the job do?</p>',
+   opts: ['Wait, then send it unchanged', 'Fix it, then send again', 'Sign in, then send again'],
+   why: 'A 5xx says that the server failed on a request that looked valid. A 503 is expected to pass, and <code>Retry-After</code> suggests how long to wait. A <code>GET</code> can be repeated.' + src(RFC + '#section-15.6.4', 'RFC 9110 §15.6.4')},
+
+  {type: 'choice', topic: '401 or 403 (video 1:13)',
+   q: '<p>A support agent is signed in with a valid token and opens <code>/admin/refunds</code>. The API knows who they are, but only managers may see that page. Which status says exactly that?</p>',
+   opts: ['403: request understood, access refused', '401: credentials missing or invalid', '400: request syntax not understood'],
+   why: 'The token is fine, so asking for credentials again would not help. An API may also answer 404, to hide that the page exists.' + src(RFC + '#section-15.5.4', 'RFC 9110 §15.5.4') + ',' + src(RFC + '#section-15.5.2', '§15.5.2')},
+
+  {type: 'choice', topic: 'Stateless (video 1:21)',
+   q: '<p>A proxy sends requests from many users to your API over one open connection. The first request carries Alice\'s token. The next one, on the same connection, carries no token. What can the API say about the second request?</p>',
+   opts: ['It has no known user', 'It also belongs to Alice', 'It must be a retry'],
+   why: 'Each request is understood on its own. A server must not assume that two requests on a shared connection come from the same user.' + src(RFC + '#section-3.3', 'RFC 9110 §3.3')},
+
+  {type: 'fill', topic: 'Sessions and several servers (video 1:57)',
+   q: '<p>An app runs on <strong>4 servers</strong>. Each one keeps the sessions it created in its own memory. Ana signs in on one of them. Her next requests are spread evenly over all four. Out of <strong>200</strong> requests, how many find her session? And after the sessions move to one shared store?</p>',
+   fields: [{label: 'Own memory', ok: '50'}, {label: 'Shared store', ok: '200'}],
+   hint: 'Only one of the four servers knows her. How many requests does that one get?',
+   why: '200 ÷ 4 = 50. The other 150 reach a server that does not know her. HTTP lets you spread requests over servers, but only if none of them depends on what one server remembers.' + src(RFC + '#section-3.3', 'RFC 9110 §3.3')},
+
+  {type: 'choice', topic: 'Safe methods (video 2:35)',
+   q: '<p>An admin page has a plain link to <code>GET /invoices/7?do=delete</code>. A tool that follows every link, to build a search index, visits the page. The invoice is gone. Who made the mistake?</p>',
+   opts: ['The server: GET should only read', 'The crawler: it should ask first', 'The browser: it should block crawlers'],
+   why: 'GET is defined as safe, so tools may call it freely. The owner of the resource must not let a GET do an unsafe action.' + src(RFC + '#section-9.2.1', 'RFC 9110 §9.2.1')},
+
+  {type: 'fill', topic: 'Idempotent or not (video 2:42)',
+   q: '<p>There are <strong>50</strong> mugs in stock. A client sends each of these requests twice, because the first answer got lost. All four reach the server, and none carries a key.</p><pre>PUT  /stock/mugs        {"count": 40}\nPOST /stock/mugs/sales  {"count": 3}</pre><p>How many mugs are left?</p>',
+   fields: [{label: 'After both PUTs', ok: '40'}, {label: 'After both POSTs', ok: '34'}],
+   hint: 'PUT says what the stock should be. POST says that something happened.',
+   why: 'Setting the count to 40 twice still gives 40. Selling 3 twice removes 6: 40 − 6 = 34.' + src(RFC + '#section-9.2.2', 'RFC 9110 §9.2.2')},
+
+  {type: 'fill', topic: 'Idempotency keys (video 3:12)',
+   q: '<p>A payment API supports idempotency keys. A client sends <code>POST /payments</code> with key <strong>A</strong>, gets no answer, and repeats it <strong>twice</strong> with the same key. Later the user pays for something else: key <strong>B</strong>, sent once and repeated <strong>once</strong>. Every request reached the server.</p>',
+   fields: [{label: 'Requests received', ok: '5'}, {label: 'Payments created', ok: '2'}],
+   hint: 'Count the sends for each key. Then count the keys.',
+   why: '3 + 2 = 5 requests, but one payment for each key. A repeat gets back the result of the first one.' + src(DRAFT + '#section-2.6', 'Idempotency-Key draft §2.6') + ',' + src('https://docs.stripe.com/api/idempotent_requests', 'Stripe, "Idempotent requests"')},
+
+  {type: 'choice', topic: 'Same idempotency key, different body (extra)',
+   q: '<p>Extra, not in the video: the server saves each idempotency key together with the body of its request, so it can compare them later.</p><p>A user makes two different payments. Because of a bug, the client sends the same idempotency key for both:</p><pre>10:00   POST /payments   Idempotency-Key: C   {"amount": 20}   paid\n11:00   POST /payments   Idempotency-Key: C   {"amount": 35}   ?</pre><p>What should the API answer to the second request?</p>',
+   opts: ['An error: same key, different body', 'The saved answer: 20 was paid', 'A new payment: 35 is charged'],
+   why: 'The saved answer is only for a repeat of the same request. Here the amount changed, so it is not a repeat. Answering "20 was paid" would look like a success, but the 35 was never paid. An error shows the client that it has a bug. The draft standard suggests a 422, and Stripe also answers with an error.' + src(DRAFT + '#section-2.7', 'Idempotency-Key draft §2.7') + ',' + src('https://docs.stripe.com/api/idempotent_requests', 'Stripe, "Idempotent requests"')},
+
+  {type: 'recall', topic: 'Explaining whether a lost POST can be repeated',
+   q: '<p>An interviewer asks: "Your client sends a POST that creates a payment, and the connection drops before the response. Can it send it again?" Say it out loud, then write it in three or four sentences.</p>',
+   points: ['The client cannot know: a lost request and a lost response look the same.', 'POST is not idempotent, so repeating it may create a second payment.', 'GET, PUT and DELETE can be repeated, because doing them twice has the same effect on the server as doing them once.', 'To make the POST repeatable, send an idempotency key: the server recognises the repeat and returns the first result.']},
+]);
+</script>
+</body>
+</html>
