@@ -1,0 +1,35 @@
+{
+ "resumo": "A purchase is two writes. In a transaction, the database keeps both or none, even if the server crashes halfway. In real code: one connection for the whole transaction, nothing slow inside, and a plan for a commit whose answer never arrives.",
+ "chapters": [
+  {"at": "Ana is on", "label": "A purchase is two writes"},
+  {"at": "The server sends the first write. Tickets", "label": "The crash in the middle"},
+  {"at": "Why did the database", "label": "Autocommit"},
+  {"at": "The fix is a transaction", "label": "BEGIN and COMMIT"},
+  {"at": "Now repeat the crash", "label": "The same crash, rolled back"},
+  {"at": "You can also ask", "label": "Errors, ROLLBACK, savepoints"},
+  {"at": "Now, how this looks", "label": "The connection pool"},
+  {"at": "Next rule", "label": "Keep it short"},
+  {"at": "Next, what if", "label": "Two databases: 2PC or a saga"},
+  {"at": "One last failure", "label": "Unknown result, and the interview"}
+ ],
+ "concepts": [
+  {"at": "share a session", "term": "Session", "def": "What the server and the database share while one connection is open: commands go one way, answers come back."},
+  {"at": "called autocommit", "term": "Autocommit", "def": "Without BEGIN, each command commits on its own as soon as it succeeds. The default in PostgreSQL and MySQL."},
+  {"at": "group of commands", "term": "Transaction", "def": "A group of commands that the database treats as one unit: all of their changes are kept, or none."},
+  {"at": "only pending", "term": "Pending change", "def": "Changed inside the session, but not committed. The other sessions still read the old value."},
+  {"at": "a rollback: it undoes", "term": "Rollback", "def": "Undoes everything since BEGIN. It happens on a lost connection, or when you send ROLLBACK."},
+  {"at": "breaks the whole transaction", "term": "Failed transaction", "def": "After an error, PostgreSQL rejects the next commands until you end the transaction. Even COMMIT rolls back."},
+  {"at": "set a savepoint", "term": "Savepoint", "def": "A mark inside a transaction. You can roll back to it and keep the work before it."},
+  {"at": "the classic bug", "term": "The pool.query bug", "def": "Each call may use another connection, so the writes fall outside the transaction. Take one connection and send everything on it."},
+  {"at": "keep transactions short", "term": "Short transactions", "def": "An open transaction holds locks and a connection. Never wait for a payment or an email inside one."},
+  {"at": "a distributed transaction", "term": "Distributed transaction", "def": "One transaction over several databases: all of them commit, or none. An ordinary transaction can't cover two database servers."},
+  {"at": "two-phase commit. Phase", "term": "Two-phase commit", "def": "First every database promises that it can commit, then the coordinator tells them all to commit. They keep their locks while they wait."},
+  {"at": "The result is unknown", "term": "Unknown result", "def": "The connection drops during COMMIT. It may have committed or not, so check before you try again."},
+  {"at": "one ID for one purchase", "term": "Idempotency key", "def": "One ID for one purchase, the same on every try. A unique rule on it refuses a second order."}
+ ],
+ "quiz": [
+  {"q": "In PostgreSQL, without BEGIN, you send one command that raises the price of 500 rows. One of the rows breaks a rule of the table, and the command fails. How many prices changed?", "opts": ["All of them, except the bad row", "None of them, not even one", "Only the rows before the bad one"], "ok": 1, "why": "One command is all or nothing, even if it changes many rows. A second command would need a transaction to join it."},
+  {"q": "A purchase was committed an hour ago. Now the customer cancels it. How do you reverse it in the database?", "opts": ["Send ROLLBACK on the same connection", "Close the session, so it rolls back", "Run a new transaction that reverses it"], "ok": 2, "why": "After a commit, ROLLBACK has nothing to undo. You write the opposite changes in a new transaction."},
+  {"q": "An error happens after BEGIN. Your code gives the connection back to the pool without ending the transaction, and the driver does not end it for you. What can happen next?", "opts": ["The next request lands inside the old transaction", "The next request gets an empty session of its own", "The open transaction moves to a free connection"], "ok": 0, "why": "A transaction belongs to its session. Whoever gets that connection next is still inside it."}
+ ]
+}
