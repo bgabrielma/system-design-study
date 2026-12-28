@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: Choreography vs orchestration</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="choreography-vs-orchestration/video.html">Video</a></p>
+<h1>Practice: Choreography vs orchestration</h1>
+<p>Ten questions about another business, a food delivery app. Answer from memory, without going back to the video. The goal is to say who decides the next step, what happens when something fails, and which style you would choose.</p>
+<p>Leo orders a pizza. Three services do the work, each with its own database: <strong>orders</strong>, <strong>payments</strong> and <strong>restaurant</strong>. The steps: orders creates the order, payments authorizes the card, restaurant accepts the order, payments captures the money, and orders confirms the order.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 10 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://microservices.io/patterns/data/saga.html">microservices.io, "Pattern: Saga"</a>, by Chris Richardson. It shows one order in both styles, step by step.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const AZ = 'https://learn.microsoft.com/en-us/azure/architecture/';
+const AWS = 'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'Choreography vs orchestration', [
+  {type: 'choice', topic: 'Event or command (video 1:00)',
+   q: '<p>Three messages of the food delivery app. Which one is a <strong>command</strong>?</p>',
+   opts: ['Accept order, sent to restaurant', 'OrderAccepted, sent by restaurant', 'PaymentAuthorized, sent by payments'],
+   why: 'A command asks one service to do something. The other two are in the past tense: they say that something already happened.' + src(AZ + 'patterns/saga', 'Azure, Saga')},
+
+  {type: 'choice', topic: 'Who acts after a failure in choreography (video 2:29)',
+   q: '<p>The app uses <strong>choreography</strong>. Leo\'s payment is authorized, and then restaurant refuses the order and publishes <code>OrderRefused</code>. Why does payments cancel the authorization?</p>',
+   opts: ['It listens for that event, and knows its own reaction', 'Orders reads the event, and sends payments a command', 'The broker knows the flow, and calls payments next'],
+   why: 'In choreography there is no coordinator. Each service listens for events and reacts. The broker only carries the messages.' + src('https://microservices.io/patterns/data/saga.html', 'microservices.io, Saga')},
+
+  {type: 'choice', topic: 'A new step in the middle (video 3:16)',
+   q: '<p>The app uses <strong>choreography</strong>. A new address check must run after the order is created and <strong>before</strong> the payment. If the check fails, the order is cancelled. Which <strong>existing</strong> services must change?</p>',
+   opts: ['Payments and orders', 'Payments and restaurant', 'Only the payments service'],
+   why: 'Payments must stop reacting to the created order, and wait for the result of the check. Orders must learn to cancel when the check fails. Restaurant still waits for the authorized payment.' + src(AZ + 'patterns/saga', 'Azure, Saga, drawbacks of choreography')},
+
+  {type: 'choice', topic: 'Cyclic dependency (video 3:33)',
+   q: '<p>In the choreography, restaurant listens for <code>PaymentAuthorized</code>, and payments listens for <code>OrderAccepted</code>. What is the problem with this?</p>',
+   opts: ['A changed event on one side can break the other', 'Neither service can start before the other one', 'The broker can deliver only one of the two events'],
+   why: 'This is a cyclic dependency: each service needs the other\'s events. The flow still runs, because the two events happen one after the other. But the services are harder to change.' + src(AWS + 'saga-choreography.html', 'AWS, Saga choreography')},
+
+  {type: 'choice', topic: 'Finding one purchase in the logs (video 3:48)',
+   q: '<p>Leo asks what happened to his order. Each service has its own log, with thousands of messages. What makes it possible to find the whole story with one search?</p>',
+   opts: ['One ID shared by all the messages of his order', 'A different ID for each message of his order', 'The name of the service in each message'],
+   why: 'That shared ID is the correlation ID. It helps in both styles, and most of all when no single place knows the flow.' + src(AZ + 'patterns/publisher-subscriber', 'Azure, Publisher-Subscriber, Correlation')},
+
+  {type: 'choice', topic: 'The orchestrator crashed after a step (video 5:53)',
+   q: '<p>Now the app uses <strong>orchestration</strong>. Payments replied <code>PaymentAuthorized</code>, and the orchestrator saved it. Then it crashed, <strong>before</strong> it sent Accept order. How does Leo\'s order continue after the restart?</p>',
+   opts: ['It reads the saved state, and sends Accept order', 'It forgets the order, and Leo must order again', 'Restaurant sees the payment, and accepts alone'],
+   why: 'The saved row says what is done and which step is next. In this style, restaurant waits for a command, so nothing moves until the orchestrator continues.' + src(AZ + 'microservices/design/interservice-communication', 'Azure, Interservice communication')},
+
+  {type: 'choice', topic: 'No reply before the timeout (video 6:50)',
+   q: '<p>The orchestrator sends Accept order. Thirty seconds later, the timeout ends without a reply. What does the orchestrator know about this step?</p>',
+   opts: ['The result is unknown: it may have been accepted', 'It was refused: a refusal never sends a reply', 'It did not arrive: a lost command has no reply'],
+   why: 'Maybe the restaurant accepted the order, and only the reply was lost. So the orchestrator sends the same command again, and restaurant must handle a repeat safely.' + src(AZ + 'microservices/design/interservice-communication', 'Azure, Interservice communication, Retry')},
+
+  {type: 'choice', topic: 'A missing event in choreography (video 7:19)',
+   q: '<p>The app uses <strong>choreography</strong>. The payment is authorized, but no event ever comes from restaurant. Leo\'s order stays pending. How should the app notice this?</p>',
+   opts: ['One service, such as orders, owns a timer for it', 'The broker sees that the next event is missing', 'The orchestrator reaches the end of its timeout'],
+   why: 'In choreography, no central part is waiting for a reply. So one service must look for orders that have been pending for too long.' + src(AWS + 'saga-choreography.html', 'AWS, Saga choreography, Resilient implementation')},
+
+  {type: 'choice', topic: 'Which style, and why (video 8:11)',
+   q: '<p>The order flow grows to nine steps. Several of them can fail and need compensations, and some have time limits. The support team must see the state of each order. Which style fits better, and why?</p>',
+   opts: ['Orchestration, because one place knows the state', 'Choreography, because no service knows the flow', 'Orchestration, because it can never go down'],
+   why: 'Many steps, several ways to fail, and time limits point to orchestration. Its cost is one more critical part, which <strong>can</strong> go down: save its state and run several copies.' + src(AZ + 'patterns/saga', 'Azure, Saga')},
+
+  {type: 'recall', topic: 'Explaining choreography and orchestration',
+   q: '<p>An interviewer asks: "How would you coordinate a purchase over several services, and why?" Say it out loud, then write it in five or six sentences.</p>',
+   points: ['In choreography, each service reacts to events, and there is no coordinator. In orchestration, one orchestrator sends commands and knows the flow.', 'Choreography fits a short flow with simple reactions. A new listener changes nobody, but a new step in the middle changes existing services, and no single place shows the flow.', 'Orchestration fits many steps, several ways to fail, or time limits. A new step goes into the orchestrator, and the other services stay the same. The cost is one more critical part.', 'The orchestrator saves its state in a database before each command, and several copies run, so a crash does not lose the purchase.', 'Every command has a timeout. No reply means an unknown result: send it again, then compensate.', 'You can mix them: orchestration for the purchase, and events for the email and the reports.']},
+]);
+</script>
+</body>
+</html>

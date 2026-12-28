@@ -1,0 +1,33 @@
+{
+ "resumo": "Two ways to decide the next step of a saga. In choreography, each service reacts to events. In orchestration, one coordinator sends commands and saves the state. The same purchase and the same failure, both ways, with the cost of each.",
+ "chapters": [
+  {"at": "Ana is on", "label": "Who decides the next step?"},
+  {"at": "First, how the services", "label": "Events, commands, queues, topics"},
+  {"at": "Now the first answer", "label": "Choreography"},
+  {"at": "The good part is", "label": "What is easy and hard to change"},
+  {"at": "The second answer", "label": "Orchestration"},
+  {"at": "Add the fraud check", "label": "The same new step, orchestrated"},
+  {"at": "There's a bigger risk", "label": "When the orchestrator crashes"},
+  {"at": "There's a quieter failure", "label": "When no reply comes"},
+  {"at": "You don't have to build", "label": "Products, calls, and how to choose"}
+ ],
+ "concepts": [
+  {"at": "An event says", "term": "Event", "def": "A message that says something happened, in the past tense. The sender does not say who should react."},
+  {"at": "A command asks", "term": "Command", "def": "A message that asks one service to do something. The sender expects a result."},
+  {"at": "Messages wait in a queue", "term": "Queue", "def": "Keeps each message until the receiver has handled it, even if the receiver is down for a while."},
+  {"at": "publishes it to a topic", "term": "Publish-subscribe", "def": "The sender publishes to a topic, and each service that subscribed gets its own copy."},
+  {"at": "This is choreography", "term": "Choreography", "def": "Services react to each other's events. There is no coordinator, and no service knows the whole flow."},
+  {"at": "low coupling", "term": "Coupling", "def": "How much one service depends on another. A new listener needs no change in the sender."},
+  {"at": "a cyclic dependency", "term": "Cyclic dependency", "def": "Two services need each other's events. A change on one side can break the other."},
+  {"at": "a correlation ID", "term": "Correlation ID", "def": "One ID shared by all the messages of the same purchase, so one search finds the whole story."},
+  {"at": "This is orchestration", "term": "Orchestration", "def": "One coordinator, the orchestrator, knows the flow and tells each service what to do."},
+  {"at": "it saves its state", "term": "Saved state", "def": "The orchestrator writes its progress in a database before each command, so it can continue after a crash."},
+  {"at": "each command needs a timeout", "term": "Timeout", "def": "A limit on the wait for a reply. After it, the result is unknown: the work may have been done."},
+  {"at": "A workflow engine", "term": "Workflow engine", "def": "A product that runs the steps, saves the state, and handles timeouts and retries. Examples: Temporal, AWS Step Functions."}
+ ],
+ "quiz": [
+  {"q": "A shop uses choreography. Orders already publishes OrderConfirmed to a topic. A new loyalty service must add points after each confirmed order. What has to change in orders?", "opts": ["It must send loyalty a new command", "Nothing, because loyalty subscribes", "It must wait for a reply from loyalty"], "ok": 1, "why": "The sender of an event does not know who listens. A new listener subscribes to the topic, and orders stays the same."},
+  {"q": "An orchestrator calls the warehouse service directly over HTTP, and the warehouse is down. What happens to this call?", "opts": ["It fails, and must be tried again later", "It waits in a queue until the restart", "It goes to every service on the topic"], "ok": 0, "why": "A synchronous call needs the other side to be up. A command in a queue would wait there until the warehouse is back."},
+  {"q": "An orchestrator sent Reserve seat several times and got no reply. It gives up and cancels the card authorization. What else should it send?", "opts": ["Nothing, because no seat was reserved", "Capture payment, to finish the purchase", "Release seat, in case it was reserved"], "ok": 2, "why": "No reply means that the result is unknown. The seat may be reserved, with only the reply lost. So that step is compensated too."}
+ ]
+}
