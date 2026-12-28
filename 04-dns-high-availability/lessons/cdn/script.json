@@ -1,0 +1,168 @@
+{
+ "title": "CDN and multi-CDN",
+ "sub": "Copies near the user, and a second CDN behind the same name",
+ "lang": "en",
+ "lines": [
+  {
+   "id": "a1",
+   "text": "A browser in New York opens the shop. The page needs a photo: shoe dot JPG."
+  },
+  {
+   "id": "a2",
+   "text": "The web server that holds the photo is in London. So every photo crosses the Atlantic, for every user."
+  },
+  {
+   "id": "a3",
+   "text": "And it's the same photo each time.",
+   "concept": true
+  },
+  {
+   "id": "b1",
+   "text": "So the shop uses a CDN, a content delivery network. It has servers in many cities. Each place is called an edge."
+  },
+  {
+   "id": "b2",
+   "text": "The server in London is now the origin. It holds the original file."
+  },
+  {
+   "id": "b3",
+   "text": "The browser asks the edge in New York. The edge looks in its cache. Nothing there. That's a miss."
+  },
+  {
+   "id": "b4",
+   "text": "So the edge asks the origin. London sends the photo. The edge passes it on, and keeps a copy."
+  },
+  {
+   "id": "b5",
+   "text": "Now a second user in New York wants the same photo. This time the edge has it. That's a hit."
+  },
+  {
+   "id": "b6",
+   "text": "The photo comes from New York. London gets no request at all.",
+   "concept": true
+  },
+  {
+   "id": "b7",
+   "text": "But each edge has its own cache. The first user in Madrid is a miss again."
+  },
+  {
+   "id": "c1",
+   "text": "How long can the edge use its copy? The origin decides."
+  },
+  {
+   "id": "c2",
+   "text": "It sends a header with the photo: max age, 3600 seconds. That's one hour."
+  },
+  {
+   "id": "c3",
+   "text": "During that hour, the copy is fresh. After it, the copy is stale. So the edge checks with the origin before it uses it again."
+  },
+  {
+   "id": "c3b",
+   "text": "If the photo hasn't changed, London just says so, without sending it. The copy is fresh for another hour.",
+   "concept": true
+  },
+  {
+   "id": "c4",
+   "text": "But not every request can use a copy. An order is a POST. It changes data."
+  },
+  {
+   "id": "c5",
+   "text": "Even through a CDN, a POST goes to the origin every time.",
+   "concept": true
+  },
+  {
+   "id": "d1",
+   "text": "Now, if one edge fails, the CDN can send its users to another edge."
+  },
+  {
+   "id": "d1b",
+   "text": "But what if the whole CDN fails? All its edges, at the same time."
+  },
+  {
+   "id": "d2",
+   "text": "London is fine. But the DNS record sends every browser to CDN A. So nobody gets the photo."
+  },
+  {
+   "id": "d3",
+   "text": "The CDN is a single point of failure.",
+   "concept": true
+  },
+  {
+   "id": "e1",
+   "text": "The fix is a second CDN, from another company. That's called multi-CDN."
+  },
+  {
+   "id": "e2",
+   "text": "CDN B uses the same origin, in London. And the shop's name server knows both."
+  },
+  {
+   "id": "e3",
+   "text": "Normally, it answers with the address of CDN A."
+  },
+  {
+   "id": "e4",
+   "text": "When a health check finds that A is down, it answers with the address of CDN B."
+  },
+  {
+   "id": "e4b",
+   "text": "The browser connects to CDN B. Same name, same photo, another company."
+  },
+  {
+   "id": "e5",
+   "text": "So it's DNS failover again. And it has the same delay: a resolver can keep the old address until the TTL runs out. Here, up to 300 seconds.",
+   "concept": true
+  },
+  {
+   "id": "f1",
+   "text": "Don't mix up the two times."
+  },
+  {
+   "id": "f2",
+   "text": "The TTL is in the DNS record. It says how long a resolver keeps the address."
+  },
+  {
+   "id": "f3",
+   "text": "Max age is in the HTTP response. It says how long the edge keeps the photo."
+  },
+  {
+   "id": "f4",
+   "text": "To move users to CDN B, only the TTL matters.",
+   "concept": true
+  },
+  {
+   "id": "g1",
+   "text": "Then there's one more problem. CDN B was waiting, with no traffic. So its cache is empty."
+  },
+  {
+   "id": "g2",
+   "text": "Every photo is a miss at first. All those requests go to London, at the same time. That can overload the origin.",
+   "concept": true
+  },
+  {
+   "id": "g3",
+   "text": "So don't leave B idle. Send it a small part of the traffic every day, say ten percent."
+  },
+  {
+   "id": "g4",
+   "text": "Then the popular photos are already there when A fails.",
+   "concept": true
+  },
+  {
+   "id": "g4b",
+   "text": "It has a price. You pay two companies, and you keep the same settings in both."
+  },
+  {
+   "id": "g5",
+   "text": "And remember: both CDNs depend on the same origin. A second CDN doesn't replace a backup server."
+  },
+  {
+   "id": "h1",
+   "text": "In one sentence:"
+  },
+  {
+   "id": "h2",
+   "text": "the edge answers from its copy, the origin fills it, and DNS chooses which CDN gets the users."
+  }
+ ]
+}

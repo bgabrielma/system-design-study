@@ -1,0 +1,26 @@
+{
+ "resumo": "An edge near the user answers with a copy of the file, and asks the origin only when it has no fresh copy. If the whole CDN fails, DNS sends users to a second CDN, after the cached address runs out.",
+ "chapters": [
+  {"at": "A browser", "label": "The same photo, every time"},
+  {"at": "So the shop uses", "label": "Edge, miss and hit"},
+  {"at": "How long can", "label": "max-age, and POST"},
+  {"at": "Now, if one", "label": "The CDN fails"},
+  {"at": "The fix is", "label": "Multi-CDN: DNS switches"},
+  {"at": "Then there's one", "label": "The empty cache"}
+ ],
+ "concepts": [
+  {"at": "an edge.", "term": "Edge", "def": "A place where the CDN has servers, near the users. Each edge has its own cache."},
+  {"at": "the origin. It", "term": "Origin", "def": "The server that holds the original file. Here, the web server in London."},
+  {"at": "a miss. So", "term": "Miss and hit", "def": "Miss: no copy, so the edge asks the origin. Hit: the edge answers from its copy."},
+  {"at": "max age, 3600", "term": "max-age", "def": "How many seconds a copy is fresh. The origin sends it with the file."},
+  {"at": "a POST goes", "term": "POST through a CDN", "def": "It changes data, so it goes to the origin every time."},
+  {"at": "multi-CDN", "term": "Multi-CDN", "def": "Two CDNs from two companies, with the same origin. DNS chooses which one users reach."},
+  {"at": "the same delay", "term": "Delay of the switch", "def": "A resolver keeps the old CDN's address until the DNS TTL runs out."},
+  {"at": "its cache is empty", "term": "Empty second CDN", "def": "Without traffic, every file is a miss at first, and the origin gets all the requests."}
+ ],
+ "quiz": [
+  {"q": "map.png has a max-age of 600 seconds. The edge in Madrid stored it 200 seconds ago. A user in Madrid asks for it. What does the edge do?", "opts": ["Answers from its copy", "Sends it to the origin", "Asks the edge in New York"], "ok": 0, "why": "200 is less than 600, so the copy is still fresh. It is a hit, and the origin gets no request."},
+  {"q": "CDN A fails and DNS now answers with CDN B. The DNS TTL is 120 seconds, and max-age is 7200 seconds. What is the longest time a resolver can still give the address of CDN A?", "opts": ["7320 seconds", "120 seconds", "7200 seconds"], "ok": 1, "why": "The resolver keeps an address, so the DNS TTL counts. max-age is about the file in the edge."},
+  {"q": "CDN B gets no traffic until CDN A fails. What happens in the first minutes after the switch?", "opts": ["The browsers stay on CDN A for good", "CDN B copies the cache of CDN A", "The origin gets many requests"], "ok": 2, "why": "CDN B has no copies yet, so every file is a miss at first, and each miss goes to the origin."}
+ ]
+}

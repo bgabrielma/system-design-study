@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: CDN and multi-CDN</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="cdn/video.html">Video</a></p>
+<h1>Practice: CDN and multi-CDN</h1>
+<p>Nine questions, a new site and new numbers. Answer from memory, without going back to the video. The goal is to say what a CDN adds, what a second CDN adds, and what neither of them protects.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 9 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://learn.microsoft.com/en-us/azure/architecture/guide/networking/global-web-applications/mission-critical-content-delivery">Azure Architecture Center, "Mission-critical global content delivery"</a>. It is short: two CDNs, one origin, and the problem of the empty cache.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const CACHE = 'https://www.rfc-editor.org/rfc/rfc9111.html';
+const CF = 'https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html';
+const AZ = 'https://learn.microsoft.com/en-us/azure/architecture/guide/networking/global-web-applications/mission-critical-content-delivery';
+const REDIR = 'https://www.rfc-editor.org/rfc/rfc7336.html#section-2.1.1';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'CDN and multi-CDN', [
+  {type: 'fill', topic: 'Counting hits and misses (video 0:46)',
+   q: '<p>A news site uses a CDN. Its origin is in Dublin. The edge in Paris has an empty cache. In one minute, <strong>50</strong> users in Paris ask for <code>logo.png</code>, one after the other. The copy stays fresh the whole time. How many of these requests are hits, and how many reach the origin?</p>',
+   fields: [{label: 'Hits in Paris', ok: '49'}, {label: 'Requests to Dublin', ok: '1'}],
+   hint: 'The first user finds an empty cache. What does the edge keep after that?',
+   why: 'The first request is a miss: the edge asks the origin and keeps a copy. The other 49 are answered from that copy.' + src(CF, 'CloudFront, "How CloudFront delivers content"')},
+
+  {type: 'choice', topic: 'Each edge has its own cache (video 0:58)',
+   q: '<p>The edge in Paris has <code>logo.png</code>. The edge in Rome has never been asked for it. A user in Rome asks for it now. What happens at the edge in Rome?</p>',
+   opts: ['A miss, because Rome has no copy yet', 'A hit, because Paris has a fresh copy', 'An error, because Rome has no copy yet'],
+   why: 'A copy in Paris does not fill the cache in Rome. The first request in Rome goes to the origin, and then Rome has its own copy.' + src(CF, 'CloudFront, "How CloudFront delivers content"')},
+
+  {type: 'fill', topic: 'Fresh or stale (video 1:09)',
+   q: '<p>The origin sends <code>logo.png</code> with <code>max-age=1800</code>. The edge stored it <strong>1500</strong> seconds ago and has not checked it since. For how many more seconds can the edge use the copy without asking the origin?</p>',
+   fields: [{label: 'Still fresh for', ok: '300', unit: 's'}],
+   hint: 'max-age counts from the moment the origin sent the file.',
+   why: '1800 − 1500 = 300. After that the copy is stale, and the edge checks with the origin before it uses it again.' + src(CACHE + '#section-4.2', 'RFC 9111 §4.2')},
+
+  {type: 'choice', topic: 'A stale copy that did not change (video 1:24)',
+   q: '<p>The copy of <code>logo.png</code> in Paris is now stale. The file on the origin is still the same. A user asks for it, and the edge checks with the origin. What does the origin do?</p>',
+   opts: ['Says it is the same, without the file', 'Sends the whole file one more time', 'Sends the user to a different edge'],
+   why: 'The edge only needs to know that its copy is still good. Then the copy is fresh again for another max-age.' + src(CACHE + '#section-4.3', 'RFC 9111 §4.3')},
+
+  {type: 'choice', topic: 'What goes to the origin every time (video 1:32)',
+   q: '<p>Readers of the news site send two kinds of request through the CDN: <code>GET /logo.png</code> and <code>POST /comments</code>. The edge has a fresh copy of the logo. Which requests reach the origin?</p>',
+   opts: ['Only the <code>POST</code> requests', 'Only the <code>GET</code> requests', 'Both kinds of request'],
+   why: 'A POST changes data, so a cache must send it to the origin. The GET is answered from the fresh copy.' + src(CACHE + '#section-4', 'RFC 9111 §4')},
+
+  {type: 'choice', topic: 'The whole CDN fails (video 1:50)',
+   q: '<p>The site uses one CDN. All edges of that CDN stop answering. The origin in Dublin works. Readers get no images. Why?</p>',
+   opts: ['The DNS record points to the CDN', 'The origin has lost all its files', 'The images have a short max-age'],
+   why: 'Browsers go to the address in the DNS record, and that address belongs to the CDN. With no second CDN, it is a single point of failure.' + src(AZ, 'Azure, "Mission-critical global content delivery"')},
+
+  {type: 'fill', topic: 'TTL or max-age (video 2:47)',
+   q: '<p>The site now has two CDNs. CDN A fails, and the name server starts to answer with the address of CDN B. The DNS record has a TTL of <strong>180</strong> seconds. The images have a max-age of <strong>86400</strong> seconds. A resolver asked one second before the change. For about how many seconds can it still give the address of CDN A?</p>',
+   fields: [{label: 'Up to about', ok: '180', unit: 's'}],
+   hint: 'The resolver keeps an address, not an image. Which of the two times is about addresses?',
+   why: 'The TTL limits how long a resolver keeps the address. max-age limits how long an edge keeps the image, so it does not delay the switch.' + src(REDIR, 'RFC 7336 §2.1.1')},
+
+  {type: 'choice', topic: 'The second CDN has an empty cache (video 3:08)',
+   q: '<p>CDN B gets no traffic for months. Then CDN A fails and all readers move to CDN B. The origin in Dublin gets too many requests and slows down. What would have helped most?</p>',
+   opts: ['Always sending CDN B some traffic', 'Using a longer TTL on the record', 'Adding more edges to the old CDN'],
+   why: 'With a small part of the traffic every day, CDN B already has the popular files. Without it, every file is a miss at first.' + src(AZ + '#cache-fill', 'Azure, "Cache fill"')},
+
+  {type: 'recall', topic: 'Explaining CDN and multi-CDN',
+   q: '<p>An interviewer asks: "You put a CDN in front of your site. What does it do, what happens if the whole CDN fails, and how would you prepare for that?" Say it out loud, then write it in four or five sentences.</p>',
+   points: ['The edge answers from its copy. On a miss it asks the origin and keeps a copy.', 'The copy is fresh for max-age seconds. Requests that change data always go to the origin.', 'One CDN is a single point of failure: the DNS record points to it, even when the origin is fine.', 'With a second CDN, a health check finds the failure and the name server answers with the other CDN. Resolvers with the old address wait for the TTL.', 'The second CDN needs some traffic all the time, or its cache is empty and the origin gets all the requests.', 'Both CDNs use the same origin, so the origin still needs its own backup.']},
+]);
+</script>
+</body>
+</html>
