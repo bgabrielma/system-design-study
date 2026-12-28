@@ -1,0 +1,139 @@
+{
+ "resumo": "Two buyers can both buy the last ticket, because there is a gap between the read and the write. Four ways to deal with that gap, what each one costs, how deadlocks happen, and how to hold a ticket while a person pays.",
+ "chapters": [
+  {
+   "at": "Ana and Ben both want",
+   "label": "The race, and the row lock"
+  },
+  {
+   "at": "First answer: put",
+   "label": "1. Atomic UPDATE"
+  },
+  {
+   "at": "One statement isn't always",
+   "label": "2. SELECT ... FOR UPDATE"
+  },
+  {
+   "at": "Now the cost of",
+   "label": "The cost of waiting"
+  },
+  {
+   "at": "Third answer: don't",
+   "label": "3. Version column"
+  },
+  {
+   "at": "Fourth answer: a stricter",
+   "label": "4. Stricter isolation"
+  },
+  {
+   "at": "Whatever you choose, add",
+   "label": "The safety net: UNIQUE"
+  },
+  {
+   "at": "Locks also bring",
+   "label": "Deadlocks"
+  },
+  {
+   "at": "Now, how do you",
+   "label": "Hold a ticket, then pay"
+  },
+  {
+   "at": "You may also hear",
+   "label": "Redis locks, and how to choose"
+  }
+ ],
+ "concepts": [
+  {
+   "at": "A row lock belongs",
+   "term": "Row lock",
+   "def": "One transaction holds it on one row, until commit or rollback. Other writers wait. In PostgreSQL, plain reads do not."
+  },
+  {
+   "at": "That's an atomic update.",
+   "term": "Atomic UPDATE",
+   "def": "The check and the change in one statement. The application must look at how many rows changed."
+  },
+  {
+   "at": "This is pessimistic locking.",
+   "term": "Pessimistic locking",
+   "def": "SELECT ... FOR UPDATE takes the lock at the read, so the others wait before they know the value."
+  },
+  {
+   "at": "that's contention,",
+   "term": "Contention, hot row",
+   "def": "Many transactions want the same row, and they change it one at a time. More servers do not help."
+  },
+  {
+   "at": "You can also refuse",
+   "term": "NOWAIT and SKIP LOCKED",
+   "def": "Do not wait: fail at once, or pass over the locked rows and take another free ticket."
+  },
+  {
+   "at": "That's optimistic locking:",
+   "term": "Optimistic locking",
+   "def": "No lock while you work. The write checks a version number, and zero rows changed means: start again."
+  },
+  {
+   "at": "retry the whole transaction,",
+   "term": "Retry everything",
+   "def": "After a serialization failure, run the whole transaction again, from the first read."
+  },
+  {
+   "at": "a unique constraint.",
+   "term": "UNIQUE as a safety net",
+   "def": "A rule in the database: the second insert of the same value fails, whatever the application did before."
+  },
+  {
+   "at": "That's a deadlock: two",
+   "term": "Deadlock",
+   "def": "Two transactions, each waiting for a lock that the other one holds. Prevent it with the same lock order everywhere."
+  },
+  {
+   "at": "Use a hold instead:",
+   "term": "Hold with an expiry",
+   "def": "held_by and held_until, written in a short transaction. An expired hold is free, even if the cleanup is late."
+  },
+  {
+   "at": "Authorize: her bank",
+   "term": "Authorize, confirm, capture",
+   "def": "Reserve the money, confirm the ticket, then take the money. If the confirm fails, cancel the authorization."
+  },
+  {
+   "at": "hear about a distributed",
+   "term": "Distributed lock",
+   "def": "A lock outside the tables, often in Redis. Good for avoiding double work, not for deciding who gets the last ticket."
+  }
+ ],
+ "quiz": [
+  {
+   "q": "Carla's transaction runs an atomic UPDATE on the last room, and Dan's UPDATE waits for it. Then Carla's transaction rolls back. What happens to Dan's UPDATE?",
+   "opts": [
+    "It changes zero rows, because the room was taken",
+    "It continues, changes one row, and he gets the room",
+    "It fails with an error, and he has to send it again"
+   ],
+   "ok": 1,
+   "why": "The rollback leaves the row as it was: one room. Dan's condition is still true, so his UPDATE changes one row."
+  },
+  {
+   "q": "A cinema has one row for each seat. Many people click \"any free seat\" at the same time. Each request must lock one seat, and nobody should wait. What fits?",
+   "opts": [
+    "SELECT ... FOR UPDATE SKIP LOCKED",
+    "SELECT ... FOR UPDATE, then a retry",
+    "A plain SELECT, then a version check"
+   ],
+   "ok": 0,
+   "why": "SKIP LOCKED passes over the seats that others have locked, so each request gets another free seat at once."
+  },
+  {
+   "q": "At Repeatable Read, Dan's write fails with a serialization failure. The code catches it, opens a new transaction, and sends only the same write again, with the number it computed before. What is wrong?",
+   "opts": [
+    "The code must wait until Carla commits, and then send it",
+    "The code should send the write again on the same transaction",
+    "The number came from an old read, so the read must run again"
+   ],
+   "ok": 2,
+   "why": "Retry the whole transaction, from the first read. With the old number, the code would only repeat the mistake."
+  }
+ ]
+}

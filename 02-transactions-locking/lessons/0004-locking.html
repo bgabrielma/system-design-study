@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: Locking</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="locking/video.html">Video</a></p>
+<h1>Practice: Locking</h1>
+<p>Ten questions about a new case: a hotel that uses PostgreSQL. The table <code>nights</code> has one row for each night, with <code>rooms_left</code>. Carla and Dan both want the last room for the night with <code>id = 3</code>. Unless a question says something else, transactions run at Read Committed, the default level. Answer from memory, without going back to the video.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 10 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS">PostgreSQL, "Explicit Locking"</a>. Read the parts on row-level locks and deadlocks. They are the source for most of this lesson.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const PG = 'https://www.postgresql.org/docs/current/';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'Locking', [
+  {type: 'choice', topic: 'The lock that comes too late (video 1:14)',
+   q: '<p>Carla and Dan each read <code>rooms_left = 1</code> with a plain <code>SELECT</code>. The application computes 0 for both. Then each transaction runs <code>UPDATE nights SET rooms_left = 0 WHERE id = 3</code> and inserts a booking. Every <code>UPDATE</code> locks its row. Why are there still two bookings?</p>',
+   opts: ['Dan got the lock after he had already read the old value', 'Dan was able to change the row while Carla held the lock', 'Dan had no lock, because he did not ask for one himself'],
+   why: 'The second <code>UPDATE</code> does wait for the lock. But the number it writes was computed from a read that happened before the lock.' + src(PG + 'explicit-locking.html#LOCKING-ROWS', 'PostgreSQL, row-level locks')},
+
+  {type: 'choice', topic: 'Zero rows changed (video 2:25)',
+   q: '<p>Now the code runs one statement: <code>UPDATE nights SET rooms_left = rooms_left - 1 WHERE id = 3 AND rooms_left > 0</code>. Then it always inserts a booking and commits. It checks only for errors. Carla got the last room a moment ago. Dan runs the same code. What happens?</p>',
+   opts: ['His update changes no rows, and he still gets a booking', 'His update fails with an error, and he gets no booking', 'His update writes minus one, and he still gets a booking'],
+   why: 'Zero rows changed is not an error, so the code goes on and inserts the booking. The application must look at the number of rows changed.' + src(PG + 'sql-update.html', 'PostgreSQL, UPDATE, "Outputs"')},
+
+  {type: 'choice', topic: 'Every path must follow the rule (video 3:41)',
+   q: '<p>The website reads the row with <code>SELECT ... FOR UPDATE</code>, writes the new number, and commits. The reception desk has its own program: a plain <code>SELECT</code>, then an <code>UPDATE</code> with the number it computed. Both sell the last room at the same moment. What can happen?</p>',
+   opts: ['The desk reads 1 without waiting, and the room is sold twice', 'The desk waits at its SELECT, and then it reads the new value', 'The desk gets an error, because the website has locked the row'],
+   why: 'A plain <code>SELECT</code> is not blocked by a row lock. The desk reads the old 1, waits only at its <code>UPDATE</code>, and then writes its old result. The lock helps only if every program that sells a room asks for it.' + src(PG + 'explicit-locking.html#LOCKING-ROWS', 'PostgreSQL, row-level locks')},
+
+  {type: 'choice', topic: 'Optimistic locking on a hot row (video 6:18)',
+   q: '<p>The hotel uses a version column. On the first day of a big sale, thousands of people try to book the same night at once. What is the main problem?</p>',
+   opts: ['Most updates change zero rows, so most buyers start again', 'Most updates wait for one lock, held since the first read', 'Most updates overwrite each other, so bookings go missing'],
+   why: 'The version check still protects the data. But with high contention, almost every attempt finds a newer version, and has to read and try again. Optimistic locking fits when conflicts are rare.' + src('https://www.eecs.harvard.edu/~htk/publication/1981-tods-kung-robinson.pdf', 'Kung and Robinson, 1981')},
+
+  {type: 'choice', topic: 'UNIQUE as the last safety net (video 6:58)',
+   q: '<p>The hotel now has one row for each room and night, in the table <code>room_nights</code>. Each booking stores the ID of that row. A new release has a bug: one screen inserts a booking without any check. What still stops a second booking of the same room and night?</p>',
+   opts: ['A UNIQUE constraint on that ID, in the table of bookings', 'A version column on each room, checked by the other screens', 'A FOR UPDATE lock on the room, taken by the other screens'],
+   why: 'The bug skips every check in the application. A constraint is a rule in the database, so the second insert fails, whatever the code did before. A version or a lock helps only the code that uses it.' + src(PG + 'ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS', 'PostgreSQL, unique constraints')},
+
+  {type: 'choice', topic: 'Preventing a deadlock (video 8:19)',
+   q: '<p>Carla books nights 3 and 4 in one transaction. Dan books the same two nights. Sometimes PostgreSQL aborts one of them because of a deadlock. Which change prevents this?</p>',
+   opts: ['Every booking updates the nights in the same order, 3 then 4', 'Every booking retries at once, until both updates have worked', 'Every booking checks a version number after it gets the locks'],
+   why: 'With one order for everyone, Dan waits at night 3 and holds nothing that Carla needs. A retry helps only after a deadlock has happened. A version check after the locks comes too late, because the two are already waiting for each other.' + src(PG + 'explicit-locking.html#LOCKING-DEADLOCKS', 'PostgreSQL, deadlocks')},
+
+  {type: 'choice', topic: 'No lock while a person pays (video 8:30)',
+   q: '<p>The table <code>room_nights</code> has one row for each room and night. A guest needs about five minutes to pay. How do you keep the room for her during that time?</p>',
+   opts: ['Write a hold with an expiry time, commit, and then let her pay', 'Lock the row with FOR UPDATE, let her pay, and then commit it', 'Open a transaction, let her pay, and then update the room row'],
+   why: 'The hold is ordinary data, so no transaction stays open. With <code>FOR UPDATE</code>, everyone who wants the room waits, and a connection is busy for five minutes. An open transaction that has not touched the row keeps nothing for her: another guest can take the room while she pays.' + src('https://docs.stripe.com/payments/checkout/managing-limited-inventory', 'Stripe, limited inventory')},
+
+  {type: 'choice', topic: 'A payment after the hold expired (video 9:50)',
+   q: '<p>Carla\'s hold ended at 18:10. Dan took a new hold on the same room at 18:11. At 18:12 Carla\'s bank authorizes her payment, and nothing is captured yet. Her confirm changes zero rows. What should the application do?</p>',
+   opts: ['Cancel her authorization, and tell her that the room is gone', 'Capture her payment, and confirm the room without the check', 'Remove the hold of Dan, because the payment of Carla is done'],
+   why: 'Zero rows means that the hold is not hers any more. The money was only reserved, so cancelling releases it. If it had been captured, it would need a refund.' + src('https://docs.stripe.com/payments/place-a-hold-on-a-payment-method', 'Stripe, authorize and capture')},
+
+  {type: 'choice', topic: 'A Redis lock is not enough (video 10:18)',
+   q: '<p>A colleague wants to take a lock in Redis for each room, with an expiry time, and then drop the check in the database. What is the risk?</p>',
+   opts: ['A server pauses, its lock expires, and two servers sell the room', 'A server crashes, and its lock then blocks that room forever', 'A server reads the lock, and Redis then blocks the other rooms'],
+   why: 'A paused server does not know that its lock has expired, so two servers can work at the same time. The expiry time already covers a crash. For the last room, the check in the database must stay.' + src('https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html', 'Kleppmann, distributed locking')},
+
+  {type: 'recall', topic: 'Explaining the purchase of the last ticket',
+   q: '<p>An interviewer asks: "Thousands of people want tickets for one event, and paying takes a few minutes. How do you make sure that no ticket is sold twice?" Say it out loud, then write it in six to eight sentences.</p>',
+   points: ['The problem is the gap between the read and the write: two buyers can read the same value and both buy.', 'One row for each ticket. A short transaction puts a hold with an expiry time on it, with an atomic update, and the application checks that one row changed.', 'The payment happens outside any transaction. A lock during the payment would make the others wait and keep connections busy.', 'The confirm works only if the hold is still valid. If not, cancel the authorization, or refund a captured payment.', 'A <code>UNIQUE</code> constraint on the ticket number is the last safety net.', 'You compared it with another option and its cost: <code>FOR UPDATE</code> means waiting, a version column means starting again, and a stricter isolation level means retrying the whole transaction.', 'The cost of the hold: a buyer who never pays blocks a ticket until the hold expires.']},
+]);
+</script>
+</body>
+</html>
