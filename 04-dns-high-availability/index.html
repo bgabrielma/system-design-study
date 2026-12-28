@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNS high availability</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="dashboard">
+<main>
+<h1>DNS high availability</h1>
+<p>Goal: explain out loud how a site stays reachable when a server, a region or a DNS provider fails.</p>
+<p class="muted"><a href="RESOURCES.md">Sources</a></p>
+
+<h2>Lessons</h2>
+<!-- Status: "not started", "watched" or "understood" (needs a learning record). Set both data-s and the text.
+     When files exist, add under the description:
+     <p class="links"><a href="lessons/SLUG/video.html">Video</a> · <a href="lessons/000N-SLUG.html">Practice</a></p> -->
+<ol class="cards">
+  <li class="card"><div class="thumb"><span>1</span><img src="lessons/ha-vocabulary/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>HA vocabulary</h3><p>Single points of failure, redundancy and nines.</p><p class="links"><a href="lessons/ha-vocabulary/video.html">Video</a> · <a href="lessons/0001-ha-vocabulary.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>2</span><img src="lessons/health-checks-failover/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>Health checks and failover</h3><p>Detecting a dead server, moving traffic, and why TTL delays it.</p><p class="links"><a href="lessons/health-checks-failover/video.html">Video</a> · <a href="lessons/0002-health-checks-failover.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>3</span><img src="lessons/multi-dns/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>Multi-DNS</h3><p>Two DNS providers, and what happens when one goes down.</p><p class="links"><a href="lessons/multi-dns/video.html">Video</a> · <a href="lessons/0003-multi-dns.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>4</span><img src="lessons/anycast/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>Anycast</h3><p>One IP address served from many locations.</p><p class="links"><a href="lessons/anycast/video.html">Video</a> · <a href="lessons/0004-anycast.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>5</span><img src="lessons/cdn/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>CDN and multi-CDN</h3><p>Caching at the edge, and switching between CDNs.</p><p class="links"><a href="lessons/cdn/video.html">Video</a> · <a href="lessons/0005-cdn.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+</ol>
+
+<h2>Lab</h2>
+<p>Use <code>dig NS</code> to check which sites use two DNS providers. Then draw a failover plan for your VPS.</p>
+</main>
+<script src="assets/status.js"></script>
+</body>
+</html>

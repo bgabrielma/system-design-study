@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request flow and Node concurrency</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="dashboard">
+<main>
+<h1>Request flow and Node concurrency</h1>
+<p>Goal: explain both out loud in an interview, without notes.</p>
+<p class="muted"><a href="RESOURCES.md">Sources</a></p>
+
+<h2>Request flow</h2>
+<!-- Status: "not started", "watched" or "understood" (needs a learning record). Set both data-s and the text.
+     assets/status.js turns it into a menu, so the learner can change it on the page.
+     When files exist, add under the description:
+     <p class="links"><a href="lessons/SLUG/video.html">Video</a> · <a href="lessons/000N-SLUG.html">Practice</a></p> -->
+<ol class="cards">
+  <li class="card"><div class="thumb"><span>1</span><img src="lessons/dns/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>DNS</h3><p>How a name becomes an IP address. A short recap.</p><p class="links"><a href="lessons/dns/video.html">Video</a> · <a href="lessons/0001-dns.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>2</span><img src="lessons/tcp-handshake/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>TCP handshake</h3><p>Why a connection takes three messages, and what they cost. The pilot video.</p><p class="links"><a href="lessons/tcp-handshake/video.html">Video</a> · <a href="lessons/0002-tcp-handshake.html">Practice</a> · <a href="lessons/0009-udp.html">UDP</a> · <a href="lessons/tcp-handshake/content.md">Video content</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>3</span><img src="lessons/tls/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>TLS</h3><p>Checking the certificate and agreeing on encryption keys.</p><p class="links"><a href="lessons/tls/video.html">Video</a> · <a href="lessons/0003-tls.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>4</span><img src="lessons/http/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>HTTP</h3><p>What the request and the response contain.</p><p class="links"><a href="lessons/http/video.html">Video</a> · <a href="lessons/0004-http.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>5</span><img src="lessons/l4-vs-l7/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>L4 vs L7 load balancers</h3><p>Routing by connection or by request.</p><p class="links"><a href="lessons/l4-vs-l7/video.html">Video</a> · <a href="lessons/0005-l4-vs-l7.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+</ol>
+
+<h2>Concurrency</h2>
+<ol class="cards" start="6">
+  <li class="card"><div class="thumb"><span>6</span><img src="lessons/event-loop/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>The event loop</h3><p>CPU-bound vs I/O-bound, and why CPU work blocks every request.</p><p class="links"><a href="lessons/event-loop-basics/video.html">1. Basics</a> · <a href="lessons/event-loop/video.html">2. Video</a> · <a href="lessons/0006-event-loop.html">3. Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>7</span><img src="lessons/worker-threads/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>Worker threads</h3><p>Moving CPU work off the main thread.</p><p class="links"><a href="lessons/0008-processes-threads-cores.html">1. Basics</a> · <a href="lessons/worker-threads/video.html">2. Video</a> · <a href="lessons/0007-worker-threads.html">3. Practice</a></p></div><span class="status" data-s="understood">understood</span></li>
+</ol>
+
+<h2>Lab</h2>
+<p>Watch a real request with <code>dig</code>, <code>curl -v</code> and <code>openssl</code>. Then freeze a Node server with a CPU-heavy endpoint and fix it with worker threads.</p>
+</main>
+<script src="assets/status.js"></script>
+</body>
+</html>

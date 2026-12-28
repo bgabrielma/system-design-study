@@ -1,0 +1,18 @@
+# system
+.DS_Store
+*.log
+__pycache__/
+
+# private: personal notes and progress
+NOTES.md
+MISSION.md
+learning-records/
+AGENTS.md
+CLAUDE.md
+prompt-*.md
+
+# generated while a video is made (the narration is inside video.mp4)
+review/
+review-checklist.md
+*.wav
+audio.mp3

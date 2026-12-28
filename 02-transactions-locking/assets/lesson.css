@@ -1,0 +1,13 @@
+/* Written lessons and reference pages: figures, key idea, tables, glossary. Load after style.css. */
+.fig { margin: 18px 0 22px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r); overflow-x: auto; }
+.fig svg { display: block; width: 100%; min-width: 580px; height: auto; font-family: var(--sans); }
+.key { margin: 18px 0; padding: 14px 16px; background: #fcfaf7; border: 1px solid #e6d5c1; border-radius: var(--r); color: #5b4630; }
+.key p { margin: 0; max-width: none; }
+table { width: 100%; border-collapse: collapse; margin: 14px 0 20px; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--strong); }
+li { margin-bottom: 6px; max-width: 65ch; }
+dl { margin: 0; } dt { font-weight: 600; color: #5a4bd1; margin-top: 12px; } dd { margin: 0; }
+dd .avoid { color: var(--muted); font-size: 14px; }
+.cite { font-size: 14px; color: var(--muted); }
+h3 { font-size: 17px; line-height: 1.4; color: var(--strong); margin: 28px 0 8px; }

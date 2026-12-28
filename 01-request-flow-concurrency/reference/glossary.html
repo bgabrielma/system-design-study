@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossary</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="../lessons/0008-processes-threads-cores.html">Processes, threads and cores</a> · <a href="../lessons/0009-udp.html">UDP</a></p>
+<h1>Glossary</h1>
+<dl><dt>Cluster</dt><dd>Several Node processes that share the same port.</dd><dt>Concurrency</dt><dd>Several tasks in progress during the same period.</dd><dt>Context switch</dt><dd>Saving the state of one thread and loading the state of another, so a core can change between them.</dd><dt>Core</dt><dd>The part of a processor that executes instructions, for one thread at a time.</dd><dt>Main thread</dt><dd>The first thread of a process. In Node, it runs your JavaScript.</dd><dt>Packet</dt><dd>A small piece of data sent over the network.</dd><dt>Parallelism</dt><dd>Several tasks running at the same instant. <span class="avoid">Avoid using it for one core.</span></dd><dt>Process</dt><dd>A running program, with its own memory.</dd><dt>QUIC</dt><dd>A protocol on top of UDP that adds a connection and sends lost data again. HTTP/3 uses it.</dd><dt>Registers</dt><dd>The few small values a core is working with right now.</dd><dt>Thread</dt><dd>What runs the code inside a process. <span class="avoid">Avoid: "small process".</span></dd><dt>UDP</dt><dd>A protocol that sends each packet once, without a handshake, and without a promise that it arrives.</dd><dt>Worker thread</dt><dd>An extra JavaScript thread in the same Node process.</dd></dl>
+</main>
+</body>
+</html>

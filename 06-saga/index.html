@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saga</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="dashboard">
+<main>
+<h1>Saga</h1>
+<p>Goal: explain out loud how one purchase stays correct across several services, without one big transaction.</p>
+<p class="muted"><a href="RESOURCES.md">Sources</a></p>
+
+<h2>Lessons</h2>
+<!-- Status: "not started", "watched" or "understood" (needs a learning record). Set both data-s and the text.
+     When files exist, add under the description:
+     <p class="links"><a href="lessons/SLUG/video.html">Video</a> · <a href="lessons/000N-SLUG.html">Practice</a></p> -->
+<ol class="cards">
+  <li class="card"><div class="thumb"><span>1</span><img src="lessons/saga-compensation/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>Saga and compensation</h3><p>Why one database transaction cannot cover several services; a saga as local transactions; compensation; authorize, then capture.</p><p class="links"><a href="lessons/saga-compensation/video.html">Video</a> · <a href="lessons/0001-saga-compensation.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>2</span><img src="lessons/choreography-vs-orchestration/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>Choreography vs orchestration</h3><p>Services react to events, or one coordinator tells each service what to do; when to choose each.</p><p class="links"><a href="lessons/choreography-vs-orchestration/video.html">Video</a> · <a href="lessons/0002-choreography-vs-orchestration.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>3</span><img src="lessons/idempotency-outbox/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>Idempotency and outbox</h3><p>A repeated message must not charge twice; a message must not be lost after the commit; the outbox table.</p><p class="links"><a href="lessons/idempotency-outbox/video.html">Video</a> · <a href="lessons/0003-idempotency-outbox.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+</ol>
+
+<h2>Lab</h2>
+<p>Orders, payments and inventory services on a queue. Make inventory fail and run the compensation.</p>
+</main>
+<script src="assets/status.js"></script>
+</body>
+</html>

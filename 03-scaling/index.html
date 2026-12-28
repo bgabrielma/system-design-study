@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scaling</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="dashboard">
+<main>
+<h1>Scaling</h1>
+<p>Goal: explain out loud how an app grows from one server to many, and what breaks on the way.</p>
+<p class="muted"><a href="RESOURCES.md">Sources</a></p>
+
+<h2>Lessons</h2>
+<!-- Status: "not started", "watched" or "understood" (needs a learning record). Set both data-s and the text.
+     When files exist, add under the description:
+     <p class="links"><a href="lessons/SLUG/video.html">Video</a> · <a href="lessons/000N-SLUG.html">Practice</a></p> -->
+<ol class="cards">
+  <li class="card"><div class="thumb"><span>1</span><img src="lessons/vertical-vs-horizontal/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>Vertical vs horizontal scaling</h3><p>A bigger machine or more machines, the limits of each, the role of the load balancer.</p><p class="links"><a href="lessons/vertical-vs-horizontal/video.html">Video</a> · <a href="lessons/0001-vertical-vs-horizontal.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>2</span><img src="lessons/stateless-sessions/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>Stateless servers and sessions</h3><p>Why logins break with several servers; sticky sessions and their cost; sessions in Redis.</p><p class="links"><a href="lessons/stateless-sessions/video.html">Video</a> · <a href="lessons/0002-stateless-sessions.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>3</span><img src="lessons/caching/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>Caching</h3><p>What to cache, expiry, stale data, cache-aside, where the cache sits.</p><p class="links"><a href="lessons/caching/video.html">Video</a> · <a href="lessons/0003-caching.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>4</span><img src="lessons/autoscaling-elasticity/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>Autoscaling and elasticity</h3><p>Adding and removing servers with the traffic, which metric to use, start-up delay, the database as the next limit.</p><p class="links"><a href="lessons/autoscaling-elasticity/video.html">Video</a> · <a href="lessons/0004-autoscaling-elasticity.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+  <li class="card"><div class="thumb"><span>5</span><img src="lessons/scaling-the-database/poster.jpg" alt="" onerror="this.remove()"></div><div class="body"><h3>Scaling the database</h3><p>Read replicas, replication lag, partitioning, sharding and the CAP theorem.</p><p class="links"><a href="lessons/scaling-the-database/video.html">Video</a> · <a href="lessons/0005-scaling-the-database.html">Practice</a></p></div><span class="status" data-s="not started">not started</span></li>
+</ol>
+
+<h2>Lab</h2>
+<p>1. Run 3 containers behind a load balancer, break the sessions, then fix them with Redis and try sticky sessions.</p>
+<p>2. <a href="lab/scaling-the-database/README.md">Scaling the database</a>, with Docker: find a slow query and fix it with an index, handle many writes, add a replica, split the data over four shards, and add a cache.</p>
+</main>
+<script src="assets/status.js"></script>
+</body>
+</html>
