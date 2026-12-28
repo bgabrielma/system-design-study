@@ -1,0 +1,57 @@
+{
+ "title": "The TCP handshake",
+ "sub": "Why a connection takes three messages",
+ "lang": "en",
+ "lines": [
+  {"id": "a1", "text": "Your browser is in New York. The API it needs is in London."},
+  {"id": "a2", "text": "DNS just gave it the address. Now it wants to send an order."},
+  {"id": "a3", "text": "But the network in between makes no promises. It can lose a packet, delay it, or deliver it twice."},
+  {"id": "a4", "text": "TCP turns that into a reliable stream, by numbering every byte."},
+  {"id": "a5", "text": "So each side has to know where the other one starts counting.", "concept": true},
+
+  {"id": "b1", "text": "Suppose the server opened a connection on the very first message it got."},
+  {"id": "b2", "text": "Earlier, an old attempt, number 90, got stuck in the network."},
+  {"id": "b3", "text": "It arrives now. And the server opens a connection."},
+  {"id": "b4", "text": "Nobody is waiting on the other end.", "concept": true},
+  {"id": "b5", "text": "The server did nothing wrong. An old message looks exactly like a new one."},
+  {"id": "b6", "text": "It can't tell them apart alone. It has to ask: did you really mean this?", "concept": true},
+
+  {"id": "c1", "text": "So let's do it properly."},
+  {"id": "c2", "text": "At zero milliseconds, the browser says: I start counting at 100."},
+  {"id": "c3", "text": "That message takes 28 milliseconds to cross the ocean."},
+  {"id": "c4", "text": "The server answers: I heard 100, so next I expect 101. And I start at 300."},
+  {"id": "c5", "text": "That's the rule. An answer always names the next number it expects.", "concept": true},
+  {"id": "c6", "text": "At 56 milliseconds, the answer lands. Now the browser knows both directions work."},
+  {"id": "c7", "text": "But the server doesn't. It has no idea if its 300 ever arrived."},
+  {"id": "c8", "text": "So the browser sends one last message: I heard 300, next I expect 301."},
+  {"id": "c9", "text": "And the order goes right behind it, without waiting.", "concept": true},
+  {"id": "c10", "text": "Count the facts. Two numbers to announce, two to confirm. That's four."},
+  {"id": "c11", "text": "The server packs its two into one message. So four become three.", "concept": true},
+
+  {"id": "d1", "text": "This is the three-way handshake."},
+  {"id": "d2", "text": "The first message is called Syn, for synchronize. Then Syn-Ack. Then Ack, for acknowledge.", "concept": true},
+  {"id": "d3", "text": "And a connection isn't a wire. It's state that both machines remember.", "concept": true},
+
+  {"id": "e1", "text": "Now replay the problem."},
+  {"id": "e2", "text": "The old message, 90, shows up again. This time the server asks back: next I expect 91."},
+  {"id": "e3", "text": "But the browser is starting at 100. To it, 91 makes no sense."},
+  {"id": "e4", "text": "So it sends a reset. The server drops the attempt, and goes back to listening."},
+  {"id": "e5", "text": "Then the real one arrives, 100, and it works. Asking back is what caught the old one.", "concept": true},
+
+  {"id": "f1", "text": "But asking has a price. One full round trip before the order can leave. Here, 56 milliseconds."},
+  {"id": "f2", "text": "More bandwidth won't help. The delay is distance.", "concept": true},
+  {"id": "f3", "text": "Say the server needs 40 milliseconds of work. On a new connection, the first bytes of the response are back at 152."},
+  {"id": "f4", "text": "On a connection that's already open: 96.", "concept": true},
+  {"id": "f5", "text": "So the fix is to keep the connection open, and reuse it."},
+  {"id": "f6", "text": "That removes the handshake from every later request. Not the distance. Each one still makes its own round trip."},
+  {"id": "f7", "text": "Node's built-in HTTP client does this by default since version 19.", "concept": true},
+
+  {"id": "g1", "text": "And when the handshake fails?"},
+  {"id": "g2", "text": "If nothing listens on that port, a reset comes back at once. Connection refused."},
+  {"id": "g3", "text": "If nobody answers, the browser tries again after one second, then waits two, then four, until it gives up. Timed out."},
+  {"id": "g4", "text": "Refused is an answer. A timeout is silence.", "concept": true},
+
+  {"id": "h1", "text": "In one sentence:"},
+  {"id": "h2", "text": "three messages, one round trip. Both sides know the other can hear, and where counting starts."}
+ ]
+}

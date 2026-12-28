@@ -1,0 +1,26 @@
+{
+ "resumo": "Before any data moves, a browser and a server must prove they can hear each other and agree on where counting starts. That takes three messages and costs one round trip.",
+ "chapters": [
+  {"at": "Your browser", "label": "New York calls London"},
+  {"at": "Suppose the server", "label": "One message is not enough"},
+  {"at": "So let's do it", "label": "The exchange, step by step"},
+  {"at": "Now replay", "label": "Replay: the old message is caught"},
+  {"at": "But asking has", "label": "The cost, and reuse"},
+  {"at": "And when the handshake", "label": "Refused or timed out"}
+ ],
+ "concepts": [
+  {"at": "looks exactly like", "term": "Old duplicate", "def": "A delayed message from an old attempt. The server cannot tell it from a new one, so it must ask."},
+  {"at": "always names", "term": "Acknowledgement number", "def": "The next number I expect. 100 is answered with 101."},
+  {"at": "called Syn", "term": "SYN, SYN-ACK, ACK", "def": "Announce my number; confirm yours and announce mine; confirm yours."},
+  {"at": "It's state", "term": "Connection", "def": "State that both machines remember, not a wire."},
+  {"at": "sends a reset", "term": "Reset (RST)", "def": "Rejects a connection attempt. The server drops it and goes back to listening."},
+  {"at": "One full round", "term": "Handshake cost", "def": "One round trip before the request can leave: 56 ms here. Bandwidth does not reduce it."},
+  {"at": "keep the connection open", "term": "Connection reuse", "def": "Removes the handshake from later requests. Each request still needs its own round trip."},
+  {"at": "Refused is", "term": "Refused vs timed out", "def": "ECONNREFUSED: a reset came back. ETIMEDOUT: nothing came back."}
+ ],
+ "quiz": [
+  {"q": "A client sends SYN 500. The server's own starting number is 900. What does the SYN-ACK carry?", "opts": ["Number 500, expecting 901", "Number 900, expecting 501", "Number 501, expecting 900"], "ok": 1, "why": "The server announces its own start, 900, and names the next number it expects from the client: 501."},
+  {"q": "A round trip takes 120 ms and the server works for 30 ms. How much later do the first response bytes arrive on a new connection than on an open one?", "opts": ["60 ms", "120 ms", "150 ms"], "ok": 1, "why": "A new connection adds one full round trip for the handshake. The request's own round trip and the 30 ms of work happen in both cases."},
+  {"q": "Your service logs ECONNREFUSED the instant it calls an API. What is the most likely reading?", "opts": ["The machine answered, but nothing listens on that port", "Packets are being dropped silently on the way", "The API is slow and needs a longer timeout"], "ok": 0, "why": "Refused is an answer: a reset came back at once. Dropped packets would be silence, and end in ETIMEDOUT."}
+ ]
+}
