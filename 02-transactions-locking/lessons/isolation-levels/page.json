@@ -1,0 +1,139 @@
+{
+ "resumo": "When transactions run at the same time, the isolation level decides what each one can see: a new snapshot for each query, or one for the whole transaction. It also decides which conflicts end in an error. After that error, your code runs the whole transaction again.",
+ "chapters": [
+  {
+   "at": "Two transactions can run",
+   "label": "What should the reader see?"
+  },
+  {
+   "at": "But Ana already wrote",
+   "label": "Two versions of a row: MVCC"
+  },
+  {
+   "at": "Next word: snapshot",
+   "label": "Snapshot: per query or per transaction"
+  },
+  {
+   "at": "How do you choose between",
+   "label": "How to set the isolation level"
+  },
+  {
+   "at": "When do you need the second",
+   "label": "When several queries must match"
+  },
+  {
+   "at": "In an interview, you may need",
+   "label": "Three read problems"
+  },
+  {
+   "at": "Until now, Ben was only",
+   "label": "Lost update"
+  },
+  {
+   "at": "At repeatable read, Postgress does",
+   "label": "The error, the retry, the single update"
+  },
+  {
+   "at": "There is one problem that",
+   "label": "Write skew and serializable"
+  },
+  {
+   "at": "So you know three levels",
+   "label": "Which level to choose"
+  }
+ ],
+ "concepts": [
+  {
+   "at": "multiversion concurrency control",
+   "term": "MVCC",
+   "def": "The database keeps the old version of a row next to the new one. Until the commit, the others get the old version. Always on in PostgreSQL."
+  },
+  {
+   "at": "A snapshot is the committed",
+   "term": "Snapshot",
+   "def": "The committed data, as it was at one moment. A query reads from it."
+  },
+  {
+   "at": "called the isolation level",
+   "term": "Isolation level",
+   "def": "A setting of the transaction. It decides when the snapshot is taken, and which conflicts end in an error."
+  },
+  {
+   "at": "is the level reed committed",
+   "term": "Read committed",
+   "def": "A new snapshot for each query. The default in PostgreSQL. It prevents the dirty read, but not the other two."
+  },
+  {
+   "at": "is the level repeatable read",
+   "term": "Repeatable read",
+   "def": "BEGIN ISOLATION LEVEL REPEATABLE READ. One snapshot for the whole transaction. In PostgreSQL it prevents all three read problems, and the lost update."
+  },
+  {
+   "at": "the dirty read",
+   "term": "Dirty read",
+   "def": "You read data that isn't committed yet. It never happens in PostgreSQL."
+  },
+  {
+   "at": "the non-repeatable read",
+   "term": "Non-repeatable read",
+   "def": "You read the same row twice, and its value has changed."
+  },
+  {
+   "at": "the phantom read",
+   "term": "Phantom read",
+   "def": "You run the same search twice, and you get a different list of rows."
+  },
+  {
+   "at": "a lost update",
+   "term": "Lost update",
+   "def": "A write that comes from an old read replaces another write."
+  },
+  {
+   "at": "called a serialization failure",
+   "term": "Error 40001",
+   "def": "A serialization failure. Your code runs the whole transaction again, from the first read."
+  },
+  {
+   "at": "called write skew",
+   "term": "Write skew",
+   "def": "Two transactions read the same data, write different rows, and together break a rule."
+  },
+  {
+   "at": "stricter level: serializable",
+   "term": "Serializable",
+   "def": "BEGIN ISOLATION LEVEL SERIALIZABLE. The result is the same as running one after the other. It also prevents write skew."
+  }
+ ],
+ "quiz": [
+  {
+   "q": "In PostgreSQL, Mia's transaction changes a price from 20 to 25, and has not committed yet. Now Tom reads the price in another session. What happens?",
+   "opts": [
+    "He waits until Mia's transaction ends",
+    "He reads 20 at once, and does not wait",
+    "He reads 25, the newest value of the row"
+   ],
+   "ok": 1,
+   "why": "Tom reads the last committed version of the row. In PostgreSQL, writing doesn't block reading."
+  },
+  {
+   "q": "A hospital needs at least one doctor on call. Two are on call. Each one's transaction counts two, and takes only that doctor off call. Both commit. Nobody is on call. What is this?",
+   "opts": [
+    "A lost update: one write erased the other",
+    "A dirty read: one read uncommitted data",
+    "Write skew: different rows, one broken rule"
+   ],
+   "ok": 2,
+   "why": "Both decided from the same count, and each one wrote its own row. Nothing was erased, but together they broke the rule."
+  },
+  {
+   "q": "Why would you not run every transaction in PostgreSQL at serializable?",
+   "opts": [
+    "More transactions fail and must run again",
+    "Every read must wait for all the writes",
+    "It allows phantoms that others prevent"
+   ],
+   "ok": 0,
+   "why": "The cost is retries, and the extra work of tracking what each transaction has read. Reads still don't wait for writes, and there are no phantoms."
+  }
+ ]
+}

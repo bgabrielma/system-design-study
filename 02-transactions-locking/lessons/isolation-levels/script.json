@@ -1,0 +1,423 @@
+{
+ "title": "Race conditions and isolation levels",
+ "sub": "Two buyers, one last ticket",
+ "lang": "en",
+ "lines": [
+  {
+   "id": "a1",
+   "text": "Two transactions can run at the same time. One is changing data, while the other one is reading it."
+  },
+  {
+   "id": "a2",
+   "text": "So what should the reader see? That's the question of this lesson.",
+   "concept": true
+  },
+  {
+   "id": "a3",
+   "text": "Take the ticket shop. One row in the database says: one ticket left."
+  },
+  {
+   "id": "a4",
+   "text": "Ana is buying it. Her transaction has changed the one to zero. But it hasn't committed yet."
+  },
+  {
+   "id": "a5",
+   "text": "At this moment, Ben opens the page. His transaction reads the same row."
+  },
+  {
+   "id": "a6",
+   "text": "In Postgress, Ben gets one. He doesn't see Ana's change, because it isn't committed.",
+   "concept": true
+  },
+  {
+   "id": "a7",
+   "text": "That's good for Ben. Ana's transaction can still roll back. Then the ticket was never sold.",
+   "concept": true
+  },
+  {
+   "id": "b1",
+   "text": "But Ana already wrote zero. How can Ben still get one?"
+  },
+  {
+   "id": "b2",
+   "text": "The database doesn't erase the old value. It keeps two versions of the row: the old one, and Ana's new one.",
+   "concept": true
+  },
+  {
+   "id": "b3",
+   "text": "Until Ana commits, the others get the old version."
+  },
+  {
+   "id": "b4",
+   "text": "This technique has a long name: multiversion concurrency control. Or M-V-C-C."
+  },
+  {
+   "id": "b5",
+   "text": "In Postgress, it's always on. You don't set anything.",
+   "concept": true
+  },
+  {
+   "id": "b6",
+   "text": "It also means that nobody waits here. Ben can read while Ana writes.",
+   "concept": true
+  },
+  {
+   "id": "c1",
+   "text": "Next word: snapshot. A snapshot is the committed data, as it was at one moment."
+  },
+  {
+   "id": "c2",
+   "text": "When Ben's query runs, it reads from a snapshot. Anything that is committed later is not in it.",
+   "concept": true
+  },
+  {
+   "id": "c3",
+   "text": "Now, one transaction can have several queries. So when is the snapshot taken? There are two ways.",
+   "concept": true
+  },
+  {
+   "id": "c4",
+   "text": "The first way: a new snapshot for each query."
+  },
+  {
+   "id": "c5",
+   "text": "Ben reads, and gets one. Then Ana commits. Ben reads again, in the same transaction. Now he gets zero."
+  },
+  {
+   "id": "c6",
+   "text": "So each query sees the newest committed data. But two queries can give two different answers.",
+   "concept": true
+  },
+  {
+   "id": "c7",
+   "text": "The second way: one snapshot for the whole transaction. It's taken at the first query."
+  },
+  {
+   "id": "c8",
+   "text": "Ben reads, and gets one. Then Ana commits. Ben reads again. He still gets one."
+  },
+  {
+   "id": "c9",
+   "text": "So all his queries agree with each other. But the data can be a little old.",
+   "concept": true
+  },
+  {
+   "id": "d1",
+   "text": "How do you choose between the two? With a setting of the transaction. It's called the isolation level.",
+   "concept": true
+  },
+  {
+   "id": "d2",
+   "text": "The first way, a snapshot for each query, is the level reed committed."
+  },
+  {
+   "id": "d3",
+   "text": "It's the default in Postgress. So when you write a normal begin, you already have it.",
+   "concept": true
+  },
+  {
+   "id": "d4",
+   "text": "The second way, one snapshot for the whole transaction, is the level repeatable read."
+  },
+  {
+   "id": "d5",
+   "text": "This one, you have to ask for. You write it when you open the transaction: begin, isolation level, repeatable read.",
+   "concept": true
+  },
+  {
+   "id": "d6",
+   "text": "So you set it once, for the whole transaction. Not on each query.",
+   "concept": true
+  },
+  {
+   "id": "e1",
+   "text": "When do you need the second way? When several queries must match."
+  },
+  {
+   "id": "e2",
+   "text": "Say a report has two queries. The first one reads the tickets left: one. Then Ana buys that ticket, and commits."
+  },
+  {
+   "id": "e3",
+   "text": "The second query reads the orders, and finds Ana's order. So the report says: one ticket left, and it's already sold. That's wrong.",
+   "concept": true
+  },
+  {
+   "id": "e4",
+   "text": "Now run the same report at repeatable read. Both queries use the same snapshot. One ticket left, and no orders. The numbers match.",
+   "concept": true
+  },
+  {
+   "id": "f1",
+   "text": "In an interview, you may need the names of these read problems. There are three."
+  },
+  {
+   "id": "f2",
+   "text": "The first one is the dirty read. You read data that isn't committed yet."
+  },
+  {
+   "id": "f3",
+   "text": "That would be Ben reading Ana's zero before she commits. In Postgress, it never happens, at any level.",
+   "concept": true
+  },
+  {
+   "id": "f4",
+   "text": "The second one is the non-repeatable read. You read the same row twice, and its value has changed."
+  },
+  {
+   "id": "f5",
+   "text": "That's what you saw before. Ben gets one, and then zero. At reed committed, this can happen.",
+   "concept": true
+  },
+  {
+   "id": "f6",
+   "text": "The third one is the phantom read. You run the same search twice, and you get a different list of rows."
+  },
+  {
+   "id": "f7",
+   "text": "Ben looks for the orders of event seven. There are none. Ana's order is committed. He searches again, and now there is one. At reed committed, this can happen too.",
+   "concept": true
+  },
+  {
+   "id": "f8",
+   "text": "Repeatable read prevents both, because there is one snapshot for the whole transaction.",
+   "concept": true
+  },
+  {
+   "id": "f9",
+   "text": "So, in Postgress: reed committed prevents the dirty read. Repeatable read prevents all three.",
+   "concept": true
+  },
+  {
+   "id": "g1",
+   "text": "Until now, Ben was only reading. It gets more dangerous when a transaction reads, and then writes.",
+   "concept": true
+  },
+  {
+   "id": "g2",
+   "text": "Many shops sell a ticket in three steps. Read how many are left. Subtract one in the code. Write the result."
+  },
+  {
+   "id": "g3",
+   "text": "Now Ana and Ben buy at the same time. Both get one. Both calculate zero."
+  },
+  {
+   "id": "g4",
+   "text": "Ana writes zero, saves her order, and commits. Then Ben writes zero, saves his order, and commits."
+  },
+  {
+   "id": "g5",
+   "text": "Two orders, for one ticket.",
+   "concept": true
+  },
+  {
+   "id": "g6",
+   "text": "The result depended on the timing. That's called a race condition."
+  },
+  {
+   "id": "g7",
+   "text": "This one also has a more exact name: a lost update. Ben's write came from an old read, and it replaced Ana's write.",
+   "concept": true
+  },
+  {
+   "id": "g8",
+   "text": "A rule in the table that says never below zero doesn't help. Both of them wrote zero, and zero is allowed.",
+   "concept": true
+  },
+  {
+   "id": "g9",
+   "text": "At reed committed, the default, this can happen. When Ben writes, nobody checks that his read is now old.",
+   "concept": true
+  },
+  {
+   "id": "h1",
+   "text": "At repeatable read, Postgress does check. Let's repeat the same race."
+  },
+  {
+   "id": "h2",
+   "text": "Both get one. Ana writes zero, and commits."
+  },
+  {
+   "id": "h3",
+   "text": "Then Ben tries to write the same row. The database sees that the row has changed since his snapshot. So it stops him, with an error."
+  },
+  {
+   "id": "h4",
+   "text": "His transaction is rolled back. One ticket, one order.",
+   "concept": true
+  },
+  {
+   "id": "h5",
+   "text": "This error is called a serialization failure. Its code is four, zero, zero, zero, one.",
+   "concept": true
+  },
+  {
+   "id": "h6",
+   "text": "The database doesn't try again for you. Your code has to catch this error, and run the transaction again."
+  },
+  {
+   "id": "h7",
+   "text": "The whole transaction, from the first read. Not only the last write, because that zero came from an old read.",
+   "concept": true
+  },
+  {
+   "id": "h8",
+   "text": "On the second try, Ben reads zero. The shop tells him: sold out.",
+   "concept": true
+  },
+  {
+   "id": "h9",
+   "text": "Two rules for the retry. Set a limit, so it doesn't run forever. And keep payments and emails outside the transaction.",
+   "concept": true
+  },
+  {
+   "id": "h10",
+   "text": "For one row, there is a simpler way. Do the check and the change in one update. Subtract one, but only if there is still a ticket."
+  },
+  {
+   "id": "h11",
+   "text": "Ana's update changes one row. Ben's update changes zero rows, so he knows that it's sold out. This works at the default level.",
+   "concept": true
+  },
+  {
+   "id": "i1",
+   "text": "There is one problem that repeatable read doesn't stop."
+  },
+  {
+   "id": "i2",
+   "text": "The shop has a rule: each buyer can have two tickets, not more. Ben has one."
+  },
+  {
+   "id": "i3",
+   "text": "He buys another one on his phone. At the same moment, he buys one on his laptop, for a different event."
+  },
+  {
+   "id": "i4",
+   "text": "The phone counts his tickets. One. So one more is allowed. The laptop counts too. Also one. Also allowed."
+  },
+  {
+   "id": "i5",
+   "text": "Both save an order, and both commit. Now Ben has three tickets.",
+   "concept": true
+  },
+  {
+   "id": "i6",
+   "text": "Why was there no error? Because they didn't change the same row. Each one added a new order."
+  },
+  {
+   "id": "i7",
+   "text": "This is called write skew. Two transactions read the same data, and decide. Then they write different rows, and together they break the rule.",
+   "concept": true
+  },
+  {
+   "id": "j1",
+   "text": "To stop that, there is a stricter level: serializable."
+  },
+  {
+   "id": "j2",
+   "text": "It promises this: the result is the same as if the transactions had run one after the other.",
+   "concept": true
+  },
+  {
+   "id": "j3",
+   "text": "You set it in the same way: begin, isolation level, serializable.",
+   "concept": true
+  },
+  {
+   "id": "j4",
+   "text": "Now the phone and the laptop try again. One of them commits. The other one gets the error that you already know."
+  },
+  {
+   "id": "j5",
+   "text": "Its code runs again, and counts two tickets. So it stops. The rule is safe.",
+   "concept": true
+  },
+  {
+   "id": "j6",
+   "text": "But every transaction that touches this rule must use serializable. If the laptop stays at reed committed, Ben can have three tickets again.",
+   "concept": true
+  },
+  {
+   "id": "k1",
+   "text": "So you know three levels. The S-Q-L standard, a common description that databases follow, has one more. It's the weakest one: reed uncommitted."
+  },
+  {
+   "id": "k2",
+   "text": "There, a dirty read is allowed. But in Postgress, it works like reed committed.",
+   "concept": true
+  },
+  {
+   "id": "k2b",
+   "text": "So which level prevents what? In Postgress, reed committed prevents the dirty read. Repeatable read also prevents the other two, and the lost update. Serializable prevents all of that, and write skew too.",
+   "concept": true
+  },
+  {
+   "id": "k3",
+   "text": "Other databases can be different. In My S-Q-L, for example, the default is repeatable read. So check the manual of your database.",
+   "concept": true
+  },
+  {
+   "id": "k4",
+   "text": "You may also hear the name snapshot isolation. That's how Postgress builds its repeatable read.",
+   "concept": true
+  },
+  {
+   "id": "l1",
+   "text": "So, which level do you choose?"
+  },
+  {
+   "id": "l2",
+   "text": "Start with reed committed. It's the default, and it's enough for most work.",
+   "concept": true
+  },
+  {
+   "id": "l3",
+   "text": "Do you only read, and must several queries match? Then choose repeatable read. If a transaction only reads, it never gets the error at this level.",
+   "concept": true
+  },
+  {
+   "id": "l4",
+   "text": "Do you read several rows, decide, and then write? Then choose serializable. That's the rule of two tickets.",
+   "concept": true
+  },
+  {
+   "id": "l5",
+   "text": "And why not serializable for everything? Because it has a cost. More transactions fail, and run again. And the database has to track what each one reads.",
+   "concept": true
+  },
+  {
+   "id": "l6",
+   "text": "For one busy row, like the last ticket, use the single update. Or a lock, which makes the second buyer wait. Locks are the next lesson.",
+   "concept": true
+  },
+  {
+   "id": "m1",
+   "text": "In an interview, you could say it like this."
+  },
+  {
+   "id": "m2",
+   "text": "At the default level, two buyers can both read one, and both write zero. That's a lost update."
+  },
+  {
+   "id": "m3",
+   "text": "At repeatable read, the second one gets an error, and my code runs the whole transaction again."
+  },
+  {
+   "id": "m4",
+   "text": "For a rule over several rows, I use serializable. The cost is more retries."
+  },
+  {
+   "id": "m5",
+   "text": "And for one busy row, I prefer a single update, or a lock.",
+   "concept": true
+  },
+  {
+   "id": "n1",
+   "text": "In one sentence:"
+  },
+  {
+   "id": "n2",
+   "text": "the isolation level decides when the snapshot is taken, and which conflicts end in an error."
+  }
+ ]
+}

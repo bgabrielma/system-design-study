@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: Isolation levels</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="isolation-levels/video.html">Video</a></p>
+<h1>Practice: Isolation levels</h1>
+<p>Fifteen questions about another case: a school, and the places on its courses. Answer from memory, without going back to the video. The goal is to name a race from its story, choose a level, and say what it costs.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in the last question is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://www.postgresql.org/docs/current/transaction-iso.html">PostgreSQL documentation, "Transaction Isolation"</a>. Read the table at the top, then the sections on Read Committed and Repeatable Read. The rest can wait.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const ISO = 'https://www.postgresql.org/docs/current/transaction-iso.html';
+const RETRY = 'https://www.postgresql.org/docs/current/mvcc-serialization-failure-handling.html';
+const CHECKS = 'https://www.postgresql.org/docs/current/ddl-constraints.html';
+const APP = 'https://www.postgresql.org/docs/current/applevel-consistency.html';
+const PAPER = 'https://arxiv.org/pdf/cs/0701157';
+const SSI = 'https://wiki.postgresql.org/wiki/SSI';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'Isolation levels', [
+  {type: 'choice', topic: 'Name the race (video 5:09)',
+   q: '<p>A course has <code>places_left = 5</code>. Mia and Tom enrol at the same time, in two transactions. Both read 5. Mia writes 4 and commits. Then Tom writes 4 and commits. Two students enrolled, but only one place was taken off. What is the exact name of this problem?</p>',
+   opts: ['Lost update', 'Dirty read', 'Phantom read'],
+   why: 'Tom\'s 4 came from an old read, and it replaced Mia\'s write without seeing it. It is not a dirty read: both of them read a committed value.' + src(PAPER, 'Berenson et al., section 4.1')},
+
+  {type: 'choice', topic: 'Why a rule on the number does not help (video 5:18)',
+   q: '<p>Another course has <code>places_left = 1</code>, and the database has a CHECK rule: <code>places_left</code> can\'t go below zero. Mia and Tom both read 1, both write 0, and both get the last place. Why did the rule not stop the second write?</p>',
+   opts: ['Both of them wrote 0, and the rule allows 0', 'The rule is tested only for the first write', 'The rule is tested only after both commits'],
+   why: 'The rule looks at the value that is written. Zero is not below zero, so both writes pass. The rule knows nothing about old reads.' + src(CHECKS, 'PostgreSQL, Constraints')},
+
+  {type: 'fill', topic: 'What the second read returns (video 1:42)',
+   q: '<p>Tom\'s transaction reads <code>places_left</code>, and gets 8. Then Mia\'s transaction changes it to 7, and commits. Then Tom\'s transaction reads the same row again. What does this second read return in PostgreSQL, at each level?</p>',
+   fields: [{label: 'At read committed', ok: '7'}, {label: 'At repeatable read', ok: '8'}],
+   hint: 'When does each level take its snapshot?',
+   why: 'Read committed takes a new snapshot for each statement, so it sees Mia\'s commit. Repeatable read keeps one snapshot for the whole transaction.' + src(ISO, 'PostgreSQL, Transaction Isolation')},
+
+  {type: 'choice', topic: 'Non-repeatable or phantom (video 4:00)',
+   q: '<p>A transaction lists the students of the chess course, and gets 4 rows. Another transaction enrols Mia in that course, and commits. The first transaction runs the same list again, and gets 5 rows. The first 4 rows are the same as before. Which problem is this?</p>',
+   opts: ['A phantom read', 'A dirty read', 'A non-repeatable read'],
+   why: 'No row that was already read has changed. A new row appeared in the results of the same search. And Mia\'s row was committed, so it is not a dirty read.' + src(ISO, 'PostgreSQL, Transaction Isolation')},
+
+  {type: 'choice', topic: 'A rule over several rows (video 7:31)',
+   q: '<p>The school has a rule: at most 3 courses for each student. Mia has 2. In two browser tabs, she enrols in chess and in piano at the same moment. Each transaction counts 2, inserts its own enrolment, and commits. Now she has 4 courses. What is the exact name of this problem?</p>',
+   opts: ['Write skew', 'Lost update', 'Dirty read'],
+   why: 'Both transactions decided from the same count, and then wrote different rows. In a lost update, both write the same row and one write is erased. Here, both enrolments are still there.' + src(SSI, 'PostgreSQL wiki, write skew')},
+
+  {type: 'choice', topic: 'The default in PostgreSQL (video 2:27)',
+   q: '<p>Your code opens a transaction in PostgreSQL, and nobody has changed the default isolation level. The application reads <code>places_left</code>, subtracts one in its own code, and writes the result. What do you get?</p>',
+   opts: ['Read committed, where a lost update can happen', 'Repeatable read, where a lost update gives an error', 'Serializable, where a lost update gives an error'],
+   why: 'Read committed is the default. It never shows uncommitted data, but nothing checks your old read again when you write.' + src(ISO, 'PostgreSQL, Transaction Isolation')},
+
+  {type: 'choice', topic: 'A level for the report (video 9:19)',
+   q: '<p>A report runs five queries in one transaction in PostgreSQL. It only reads, and all its numbers must come from the same moment. What is the weakest level that is enough?</p>',
+   opts: ['Repeatable read', 'Read committed', 'Serializable'],
+   why: 'Repeatable read uses one snapshot for the whole transaction. At read committed, each of the five queries has its own snapshot. Serializable also works, but it is stricter than this report needs.' + src(ISO, 'PostgreSQL, Transaction Isolation')},
+
+  {type: 'choice', topic: 'A level for the rule (video 8:11)',
+   q: '<p>Back to the rule of at most 3 courses for each student. You want to protect it in PostgreSQL with an isolation level alone, and no locks. Which choice works?</p>',
+   opts: ['Serializable, for all the enrolment transactions', 'Repeatable read, for all the enrolment transactions', 'Serializable for one tab, read committed for the other'],
+   why: 'The two transactions write different rows, so repeatable read lets both commit. Serializable stops one of them, but only if every transaction that touches the rule takes part.' + src(APP, 'PostgreSQL, checks at the application level')},
+
+  {type: 'choice', topic: 'After error 40001 (video 6:05)',
+   q: '<p>In PostgreSQL, at repeatable read, Tom\'s transaction reads <code>places_left = 1</code>. When it writes 0, it fails with code 40001, because Mia took the last place. What should the application do?</p>',
+   opts: ['Run the whole transaction again, from the first read', 'Send only the write again, in a new transaction', 'Wait, because the database tries again by itself'],
+   why: 'The 0 came from an old read. Sending only the write would store the same wrong 0. From the first read, Tom\'s transaction sees 0 places, and stops. PostgreSQL has no automatic retry.' + src(RETRY, 'PostgreSQL, Serialization Failure Handling')},
+
+  {type: 'choice', topic: 'How to set the level (video 2:40)',
+   q: '<p>You want one snapshot for a whole transaction in PostgreSQL. What do you write?</p>',
+   opts: ['BEGIN ISOLATION LEVEL REPEATABLE READ', 'SELECT ... ISOLATION LEVEL REPEATABLE READ', 'BEGIN, because one snapshot is the default'],
+   why: 'You set the level when you open the transaction, not on each query. A normal BEGIN gives you read committed, with a new snapshot for each query.' + src(ISO, 'PostgreSQL, Transaction Isolation')},
+
+  {type: 'choice', topic: 'Which level: change an email address (video 9:14)',
+   q: '<p>A student changes their email address. The transaction updates one row, and nothing else depends on it. Which level is enough?</p>',
+   opts: ['Read committed', 'Repeatable read', 'Serializable'],
+   why: 'It is the default. Nothing here needs several queries that match, or a rule over several rows.' + src(ISO, 'PostgreSQL, Transaction Isolation')},
+
+  {type: 'choice', topic: 'Which level: a monthly summary (video 9:19)',
+   q: '<p>A summary counts the students, and then lists them, in two queries. It only reads. The count and the list must match. What is the weakest level that is enough?</p>',
+   opts: ['Repeatable read', 'Read committed', 'Serializable'],
+   why: 'Both queries read from the same snapshot, so the count and the list match. Nothing is written, so serializable is stricter than needed.' + src(ISO, 'PostgreSQL, Transaction Isolation')},
+
+  {type: 'choice', topic: 'Which level: at least one teacher (video 9:30)',
+   q: '<p>At least one teacher must stay on duty. The transaction counts the teachers on duty, and if there are two or more, it takes one off duty. Two teachers do this at the same moment. You use no locks. Which level protects the rule?</p>',
+   opts: ['Serializable', 'Read committed', 'Repeatable read'],
+   why: 'Each transaction reads several rows, decides, and changes a different row. That is write skew, and repeatable read does not stop it.' + src(ISO, 'PostgreSQL, Transaction Isolation')},
+
+  {type: 'choice', topic: 'What read committed does not prevent (video 4:25)',
+   q: '<p>Your transaction runs at read committed in PostgreSQL. Which of these can still happen to it?</p>',
+   opts: ['A non-repeatable read and a phantom read', 'A dirty read and a non-repeatable read', 'None of the three read problems'],
+   why: 'Read committed takes a new snapshot for each query, so a commit between two queries is visible. A dirty read never happens in PostgreSQL. Repeatable read prevents all three.' + src(ISO, 'PostgreSQL, Transaction Isolation')},
+
+  {type: 'recall', topic: 'Explaining the race and the levels',
+   q: '<p>An interviewer asks: "Two students take the last place on a course at the same time. What can go wrong in PostgreSQL, how would you stop it with an isolation level, and why not use serializable for everything?" Say it out loud, then write it in five or six sentences.</p>',
+   points: ['Both transactions read 1, both write 0, and both enrol: a lost update, which is a race condition.', 'The default level, read committed, lets it through. A rule that says "not below zero" doesn\'t help, because 0 is allowed.', 'At repeatable read, the second write fails with a serialization failure, code 40001.', 'The application then runs the whole transaction again, from the first read, with a limit on the retries. No emails or payments inside it.', 'A rule over several rows needs serializable, in every transaction that touches the rule.', 'Strict levels cost retries, and serializable also tracks reads. For one busy row, compare that with a lock.']},
+]);
+</script>
+</body>
+</html>
