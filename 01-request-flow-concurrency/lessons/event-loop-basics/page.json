@@ -1,0 +1,26 @@
+{
+ "resumo": "When a function reaches an await, it pauses in memory and the call stack is free for other requests. When the answer arrives, the callback goes in the queue, and the event loop runs it as soon as the stack is empty.",
+ "chapters": [
+  {"at": "Here is one", "label": "One function"},
+  {"at": "Start with the call", "label": "The call stack"},
+  {"at": "Now it reaches", "label": "The await"},
+  {"at": "After 40 milliseconds", "label": "Queue and event loop"},
+  {"at": "Now the same order", "label": "Blocked"},
+  {"at": "One last thing", "label": "The order"}
+ ],
+ "concepts": [
+  {"at": "holds the functions", "term": "Call stack", "def": "The functions that are running right now. One thread, so one stack."},
+  {"at": "keeps it in memory", "term": "Paused in memory", "def": "At an await, the function leaves the stack. Node keeps its variables and the line where it stopped."},
+  {"at": "called the callback", "term": "Callback", "def": "The code that still has to run when the answer arrives. Here, the code after the await."},
+  {"at": "goes in the queue", "term": "Queue", "def": "Where callbacks that are ready wait for their turn. Ready is not running."},
+  {"at": "the event loop", "term": "Event loop", "def": "When the stack is empty, it takes the next callback from the queue and runs it to the end."},
+  {"at": "blocked means", "term": "Blocked", "def": "The callback is ready, but the stack is not free, because your JavaScript is calculating."},
+  {"at": "goes in the microtask", "term": "Microtask queue", "def": "When the stack is empty, this queue goes first, until it is empty. What goes here:\n- the code after an await, when its promise is finished\n- promise.then(), .catch() and .finally()\n- queueMicrotask()"},
+  {"at": "go in the callback queue", "term": "Callback queue", "def": "The event loop takes one, and then checks the microtasks again. What goes here:\n- setTimeout, setInterval and setImmediate\n- new requests, and answers from APIs and databases\n- files that finished loading\nWhen an API answers, that callback finishes the promise, and then the code after your await goes in the microtask queue."}
+ ],
+ "quiz": [
+  {"q": "getOrder(42) reached its await, and the database has not answered yet. Where is the function?", "opts": ["On the call stack, waiting", "Paused in memory", "In the queue"], "ok": 1, "why": "At the await, it leaves the stack and pauses in memory. It goes in the queue only when the answer arrives."},
+  {"q": "The database answered order 42, but a report is calculating on the call stack. What happens to the callback of order 42?", "opts": ["It runs now, because its answer is ready", "It interrupts the report for a moment", "It waits in the queue until the report ends"], "ok": 2, "why": "The event loop takes a callback only when the stack is empty. Nothing interrupts JavaScript that is running."},
+  {"q": "These three are waiting to run: a timer that is ready, the code after an await that is ready, and the normal code still running. In what order do they run?", "opts": ["Normal code, code after the await, timer", "Timer, normal code, code after the await", "Code after the await, normal code, timer"], "ok": 0, "why": "First the normal code, from top to bottom. Then the code after an await (microtasks). Then timers and other callbacks."}
+ ]
+}

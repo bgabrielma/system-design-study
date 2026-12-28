@@ -1,0 +1,27 @@
+{
+ "resumo": "Node runs your JavaScript on one thread, one callback at a time, each to completion. Waiting frees that thread, so one process serves many requests. Computing holds it, so one slow report freezes them all, and async does not change that.",
+ "chapters": [
+  {"at": "The load balancer", "label": "The event loop"},
+  {"at": "That's because an order", "label": "CPU-bound vs I/O-bound"},
+  {"at": "Now put both", "label": "Why CPU work blocks every request"}
+ ],
+ "concepts": [
+  {"at": "Then wrap it in", "term": "Promise.all", "def": "Extra, not said in the video.\nIt makes waiting overlap: 3 API calls of 300 ms take about 300 ms.\nIt does not speed up calculations: 3 loops of 300 ms still take 900 ms, because one thread does them all."},
+  {"at": "And order 42 still", "term": "await always pauses", "def": "Extra, not said in the video. At an await, the function stops, even with await null. The code after the function call continues first."},
+  {"at": "While its database works", "term": "What frees the thread", "def": "Extra, not said in the video. Ask who does the work.\nSomeone else: fetch, a database query, reading a file. The thread is free.\nYour JavaScript: loops, JSON.parse, sort. The thread is busy."},
+  {"at": "That's what worker threads", "term": "The order things run in", "def": "Extra, not said in the video.\n1. Normal code, from top to bottom.\n2. Code after an await that is ready (microtasks).\n3. Timers and other callbacks, like a new request."},
+  {"at": "hands the waiting", "term": "Waiting is handed over", "def": "The operating system watches the connection. For files, libuv uses a few threads of its own."},
+  {"at": "ready to run", "term": "Ready is not running", "def": "A callback can run, but it stands in line until the thread is free."},
+  {"at": "This is the event", "term": "Event loop", "def": "Take what is ready, run it to the end, go round again. Sleep if nothing is ready."},
+  {"at": "CPU bound", "term": "CPU-bound", "def": "The thread itself does the work. There is nobody to hand it to."},
+  {"at": "The loop only moves", "term": "Blocked loop", "def": "While one callback computes, no other callback can start: 1,940 ms instead of 40."},
+  {"at": "Async doesn't slice", "term": "async does not slice", "def": "An async function runs on the same thread until it reaches an await."},
+  {"at": "queues a microtask", "term": "Microtask", "def": "What an await on a resolved promise queues. It runs before the loop moves on to other callbacks."},
+  {"at": "run to completion", "term": "Run to completion", "def": "Nothing interrupts running JavaScript to give others a turn."}
+ ],
+ "quiz": [
+  {"q": "A search request computes for 800 ms. A login request arrives 200 ms after it starts, and needs 50 ms of database time. How long does the login take?", "opts": ["50 ms", "650 ms", "850 ms"], "ok": 1, "why": "It waits the 600 ms that are left of the search, then its own 50 ms."},
+  {"q": "You split that search into 10 pieces and put await Promise.resolve() between them. What does the login see?", "opts": ["Nothing changes", "It runs after the first piece", "It runs beside the search"], "ok": 0, "why": "The promise is already resolved, so each await only queues a microtask. All microtasks run before the loop moves on to the login."},
+  {"q": "100 requests each wait 60 ms for another API, on one Node process. Why do they finish together after about 60 ms?", "opts": ["Node starts one thread for each request", "async gives each request a slice of time", "The waiting happens outside the JavaScript thread"], "ok": 2, "why": "Each request uses the thread for a moment and then waits. The operating system watches all the connections at once."}
+ ]
+}

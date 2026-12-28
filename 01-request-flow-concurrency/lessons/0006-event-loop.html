@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: the event loop</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="event-loop-basics/video.html">Basics video</a> · <a href="event-loop/video.html">Video</a></p>
+<h1>Practice: the event loop</h1>
+<p>Ten questions, a new server, new numbers. Answer from memory, without going back to the video. The goal is the interview answer to "how does one Node process serve many requests, and why does one heavy request freeze them all?"</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 10 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://nodejs.org/learn/asynchronous-work/dont-block-the-event-loop">Node.js, "Don't Block the Event Loop (or the Worker Pool)"</a>. Read up to "How careful should you be?" for this lesson. The part on offloading prepares you for the next one.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const NODE = 'https://nodejs.org/learn/asynchronous-work/';
+const BLOCK = NODE + 'dont-block-the-event-loop', LOOP = NODE + 'event-loop-timers-and-nexttick';
+const MDN = 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'Event loop', [
+  {type: 'fill', topic: 'Many waits on one thread (video 0:29)',
+   q: '<p><code>GET /profile</code> waits <strong>80 ms</strong> for the database. Its own JavaScript takes almost no time, so ignore it. <strong>25</strong> of these requests arrive at the same moment. How long until the last one is answered?</p>',
+   fields: [{label: 'If the thread waited with each one', ok: '2000', unit: 'ms'}, {label: 'With the event loop', ok: '80', unit: 'ms'}],
+   hint: 'In the first case the waits run one after another. In the second, they all overlap.',
+   why: '25 × 80 = 2,000. With the event loop, all 25 waits run side by side outside the thread, so they end together after about 80 ms.' + src(LOOP + '#what-is-the-event-loop', 'Node.js, "What is the Event Loop?"')},
+
+  {type: 'choice', topic: 'CPU-bound or I/O-bound (video 2:08)',
+   q: '<p>Each of these runs inside a request handler and takes about 900 ms. Which one makes every other request wait?</p>',
+   opts: ['Comparing 5 million rows in JavaScript', 'Waiting 900 ms for another API', 'Reading a large file with <code>readFile</code>'],
+   why: 'Comparing rows is JavaScript, so it holds the thread. The API call is watched by the operating system, and <code>readFile</code> uses libuv\'s own threads.' + src(BLOCK + '#what-code-runs-on-the-worker-pool', 'Node.js, "What code runs on the Worker Pool?"')},
+
+  {type: 'fill', topic: 'Waiting behind CPU work (video 3:00)',
+   q: '<p>At <strong>0 ms</strong>, <code>GET /export</code> starts and computes for <strong>1,200 ms</strong>. At <strong>300 ms</strong>, <code>GET /profile</code> arrives. It needs <strong>25 ms</strong> of database time.</p>',
+   fields: [{label: '/profile is answered at', ok: '1225', unit: 'ms'}, {label: 'It took', ok: '925', unit: 'ms'}],
+   hint: 'Its code cannot start before the export ends. Then count from the moment it arrived.',
+   why: 'It waits 900 ms for the thread, then 25 ms for the database: 1,200 + 25 = 1,225, and 1,225 − 300 = 925.' + src(BLOCK + '#dont-block-the-event-loop', 'Node.js, "Don\'t block the Event Loop"')},
+
+  {type: 'fill', topic: 'A request already in progress (video 3:03)',
+   q: '<p>Now the other way round. <code>GET /profile</code> sends its query at <strong>0 ms</strong>, and the database answers at <strong>25 ms</strong>. But at <strong>10 ms</strong>, <code>GET /export</code> starts to compute for <strong>1,200 ms</strong>. When can the code after the <code>await</code> in <code>/profile</code> run, at the earliest?</p>',
+   fields: [{label: 'At', ok: '1210', unit: 'ms'}],
+   hint: 'The answer from the database arrives in time. What is missing is the thread.',
+   why: 'The answer is there at 25 ms, but the thread is held from 10 to 1,210 ms. Current requests are stuck too, not only new ones.' + src(BLOCK + '#dont-block-the-event-loop', 'Node.js, "Don\'t block the Event Loop"')},
+
+  {type: 'choice', topic: 'What async changes (video 3:55)',
+   q: '<p>A teammate wants to unblock the server and changes only the first line:</p><pre>async function buildExport(rows) {   // was: function buildExport(rows)\n  let total = 0;\n  for (const r of rows) total += score(r);   // 1,200 ms\n  return total;\n}</pre><p>What changes for the other requests?</p>',
+   opts: ['Nothing changes: they still wait behind', 'They get turns between loop iterations', 'They continue while it runs elsewhere'],
+   why: 'Without an <code>await</code>, an async function runs synchronously from start to end, on the same thread. Only its return value changed: now it is a promise.' + src(MDN + 'Statements/async_function#description', 'MDN, async function')},
+
+  {type: 'fill', topic: 'Promise.all on CPU work (video 4:18)',
+   q: '<p><code>hash()</code> is an async function that computes for <strong>300 ms</strong> in JavaScript and has no <code>await</code> inside. How long does this line take?</p><pre>await Promise.all([hash(a), hash(b), hash(c)]);</pre>',
+   fields: [{label: 'About', ok: '900', unit: 'ms'}],
+   hint: 'Before Promise.all gets its list, each of the three calls has to return.',
+   why: 'Each call runs to its end before the next one starts: 3 × 300. <code>Promise.all</code> helps when the waits overlap. Here nothing waits.' + src(MDN + 'Statements/async_function#description', 'MDN, async function') + ',' + src(MDN + 'Execution_model#run-to-completion', 'MDN, "Run-to-completion"')},
+
+  {type: 'choice', topic: 'Which await gives the thread back (video 4:43)',
+   q: '<p>Another request\'s callback is ready to run. Which line gives it a turn? <code>sumInLoop</code> is an async function with a long loop and no <code>await</code> inside.</p>',
+   opts: ['<code>await fetch(ratesUrl)</code>', '<code>await sumInLoop(rates)</code>', '<code>await Promise.resolve(rates)</code>'],
+   why: 'Only <code>fetch</code> has something to wait for. The loop runs first, on the thread. The resolved promise only queues a microtask, and that runs before the loop moves on.' + src(MDN + 'Operators/await#control_flow_effects_of_await', 'MDN, await') + ',' + src('https://developer.mozilla.org/en-US/docs/Web/API/HTML_DOM_API/Microtask_guide#microtasks', 'MDN, microtasks')},
+
+  {type: 'fill', topic: 'Microtasks before other callbacks (video 4:30)',
+   q: '<p>In which position is each line printed? Write 1 to 4.</p><pre>setTimeout(() => console.log(\'timer\'), 0);\n(async () => {\n  console.log(\'A\');\n  await null;\n  console.log(\'B\');\n})();\nconsole.log(\'C\');</pre>',
+   fields: [{label: 'timer', ok: '4'}, {label: 'A', ok: '1'}, {label: 'B', ok: '3'}, {label: 'C', ok: '2'}],
+   hint: 'An async function starts running at once. After its await, the rest is a microtask.',
+   why: 'A runs immediately. The <code>await</code> goes back to the caller, so C is next. Then the microtask with B, and only then a new callback, the timer.' + src(MDN + 'Operators/await#control_flow_effects_of_await', 'MDN, await')},
+
+  {type: 'choice', topic: 'It connects but does not answer (video 2:51)',
+   q: '<p>An alert fires. You test the server by hand: the TCP connection opens in 1 ms. <code>GET /health</code>, which only returns "ok", hangs for 8 seconds. Then all pending requests are answered together. What do you suspect first?</p>',
+   opts: ['One callback is computing too long', 'One database query is too slow', 'The Node process has already exited'],
+   why: 'The operating system opens the connection, not your JavaScript, so it works while the loop is stuck. A slow query would not delay <code>/health</code>. An exited process would refuse the connection.' + src(BLOCK + '#why-should-i-avoid-blocking-the-event-loop-and-the-worker-pool', 'Node.js, "Why should I avoid blocking"')},
+
+  {type: 'recall', topic: 'Explaining the event loop and what blocks it',
+   q: '<p>An interviewer asks: "Node runs your JavaScript on one thread. How does it serve many requests at once? And why can one heavy request freeze all of them, even if its function is async?" Say it out loud, then write it in three or four sentences.</p>',
+   points: ['Waiting is handed to the operating system or libuv, so the thread is free for other requests.', 'The loop runs one ready callback at a time, each to completion.', 'CPU work cannot be handed over like that: it holds the thread, and every other request waits.', 'async does not slice the work. The thread is free only when the code ends, or awaits something that really waits.']},
+]);
+</script>
+</body>
+</html>
