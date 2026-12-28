@@ -1,0 +1,228 @@
+{
+ "title": "Saga and compensation",
+ "sub": "One purchase, three databases, and how to undo it",
+ "lang": "en",
+ "lines": [
+  {
+   "id": "a1",
+   "text": "Ana is on the website of a ticket shop, and she buys ticket forty-two."
+  },
+  {
+   "id": "a2",
+   "text": "This shop is split into three services, separate programs that talk over the network. Orders keeps the purchases. Payments talks to the card provider, the company that charges the card. Inventory knows which tickets are free."
+  },
+  {
+   "id": "a3",
+   "text": "Each service has its own database, and only that service may read or change it. The others have to ask the service."
+  },
+  {
+   "id": "a4",
+   "text": "So one purchase changes data in three databases.",
+   "concept": true
+  },
+  {
+   "id": "b1",
+   "text": "Inside each database, a transaction still works. Commit keeps all of its changes, and rollback throws them away. A transaction inside one service's own database is called a local transaction."
+  },
+  {
+   "id": "b2",
+   "text": "And a card payment has two parts. Authorize: Ana's bank reserves the money. Capture: the shop takes it."
+  },
+  {
+   "id": "b3",
+   "text": "Now watch it fail. Orders saves the order, and commits. Payments authorizes the card, saves that, and commits. Then inventory says no: Ben already has ticket forty-two."
+  },
+  {
+   "id": "b4",
+   "text": "Ana's money is reserved for a ticket that she can't get. And rollback can't help, because the first two databases have already committed."
+  },
+  {
+   "id": "b5",
+   "text": "A local transaction can't undo work in another database.",
+   "concept": true
+  },
+  {
+   "id": "c1",
+   "text": "Can one transaction cover all three? There is a protocol for that: two-phase commit. One program, the coordinator, leads two rounds."
+  },
+  {
+   "id": "c2",
+   "text": "Round one: prepare. Each database does its work, and promises that it can commit. Round two: if all of them said yes, the coordinator tells them to commit. If one said no, they all roll back."
+  },
+  {
+   "id": "c3",
+   "text": "The cost is waiting. From the promise until the final answer, each database keeps its locks. Nobody else can change those rows."
+  },
+  {
+   "id": "c4",
+   "text": "And if the coordinator crashes in between, the databases don't know the decision. They keep their locks, and wait until it comes back."
+  },
+  {
+   "id": "c5",
+   "text": "Everyone also has to support it. Many No S-Q-L databases don't. And a card provider gives you calls like authorize and capture, not a prepare command. So between services, two-phase commit is often avoided.",
+   "concept": true
+  },
+  {
+   "id": "d1",
+   "text": "The usual alternative is a saga: a sequence of local transactions. Each one commits on its own. And each step that you may have to undo gets a compensation: a second action that reverses its effect."
+  },
+  {
+   "id": "d2",
+   "text": "Here is the purchase as a saga. Step one: orders creates the order, with the status pending. Pending means: not decided yet."
+  },
+  {
+   "id": "d3",
+   "text": "Step two: payments authorizes the card. Step three: inventory reserves ticket forty-two for this order. If Ana had a ten-minute hold, as in the locking lesson, this step checks that it's still valid."
+  },
+  {
+   "id": "d4",
+   "text": "Step four: payments captures the money. Step five: orders changes the status to confirmed."
+  },
+  {
+   "id": "d5",
+   "text": "No lock is held from the first step to the last. Who starts each step is the next lesson.",
+   "concept": true
+  },
+  {
+   "id": "e1",
+   "text": "Now the same failure. The order is pending. The card is authorized. And inventory refuses, because Ben has the ticket."
+  },
+  {
+   "id": "e2",
+   "text": "So the saga undoes the finished steps, usually in reverse order. Payments cancels the authorization, and the bank releases the money. Then orders changes the status to cancelled."
+  },
+  {
+   "id": "e3",
+   "text": "This is not a refund. A refund gives back money that was captured, and here nothing was captured."
+  },
+  {
+   "id": "e4",
+   "text": "It's not a rollback either. A rollback is done by the database, and nothing is kept. A compensation is a new transaction that you write, and the history stays. The order is still there, marked as cancelled.",
+   "concept": true
+  },
+  {
+   "id": "e5",
+   "text": "It also can't just put the old value back. Say inventory counts the free tickets. Ana's saga lowers ten to nine. Then Ben buys one: eight. If her compensation writes ten again, Ben's purchase is lost from the count. So it must add one: nine."
+  },
+  {
+   "id": "f1",
+   "text": "But not every failure means going back. Say inventory is restarting. That's temporary, so try the step again. This is forward recovery: continue until it works."
+  },
+  {
+   "id": "f2",
+   "text": "Ben has the ticket: that's a final no, and trying again won't change it. So compensate. This is backward recovery."
+  },
+  {
+   "id": "f3",
+   "text": "And no answer at all? Then the result is unknown. Maybe the card was authorized, and only the answer was lost. Send the same request again, with the same idem-potency key, the ID that stops it from running twice. Then decide.",
+   "concept": true
+  },
+  {
+   "id": "g1",
+   "text": "Now, why does the capture come so late? Because a saga has three kinds of steps."
+  },
+  {
+   "id": "g2",
+   "text": "The first three are compensable: you can undo them. Cancel the order. Cancel the authorization. Release the ticket."
+  },
+  {
+   "id": "g3",
+   "text": "The capture is the pivot: the point of no return. If the card provider refuses it, you still go back, and undo all three. If it succeeds, you only go forward."
+  },
+  {
+   "id": "g4",
+   "text": "After the pivot, steps are re-tryable: you repeat them until they work. Say orders is down after the capture. You don't give the money back. You wait, and confirm the order when it's up again."
+  },
+  {
+   "id": "g5",
+   "text": "So every step that can be refused, like reserving the ticket, goes before the pivot.",
+   "concept": true
+  },
+  {
+   "id": "g6",
+   "text": "You could capture first, and refund later. But a refund can cost a fee, and it can fail. Cancelling an authorization is simpler."
+  },
+  {
+   "id": "g7",
+   "text": "And some actions can't be undone, like an email. If you tell Ana too early that the ticket is hers, you can only send another email to explain. So send it after the pivot."
+  },
+  {
+   "id": "g8",
+   "text": "There is one limit: an authorization expires. With Stripe, an online card payment usually has seven days. Other providers can differ, so check yours. After that, the capture fails.",
+   "concept": true
+  },
+  {
+   "id": "h1",
+   "text": "A compensation can fail too. Payments wants to cancel the authorization, and the card provider is down."
+  },
+  {
+   "id": "h2",
+   "text": "So save which steps are done, and try again, even after a crash. That means a compensation must be idempotent: running it twice has the same effect as running it once."
+  },
+  {
+   "id": "h3",
+   "text": "And if it still fails after many tries, alert a person, with the order and the step that failed.",
+   "concept": true
+  },
+  {
+   "id": "i1",
+   "text": "A saga has one more weakness: it has no isolation. Each step commits at once, so others can see unfinished work."
+  },
+  {
+   "id": "i2",
+   "text": "Ben looks for a ticket while another saga is running. Ticket forty-three is reserved, so he leaves. Then that capture is refused, and forty-three is free again."
+  },
+  {
+   "id": "i3",
+   "text": "You can't remove this, but you can limit it. Say Ana clicks cancel while her saga is still running. Without a check, the saga could later write confirmed over her cancellation."
+  },
+  {
+   "id": "i4",
+   "text": "The pending status prevents that. Orders sees it, and answers: try again in a moment. This is a semantic lock: not a database lock, but a status in your own data that says a saga is still working here.",
+   "concept": true
+  },
+  {
+   "id": "i5",
+   "text": "Second, read again before the pivot. Maybe the event was called off a second ago. So check that the ticket is still reserved for this order, and only then capture."
+  },
+  {
+   "id": "i6",
+   "text": "For a short time, the three databases don't agree. When the saga ends, they do. That's eventual consistency."
+  },
+  {
+   "id": "i7",
+   "text": "And the page must be honest with Ana. It says: we're processing your order. Then it asks for the status again, until it's confirmed or cancelled.",
+   "concept": true
+  },
+  {
+   "id": "j1",
+   "text": "So when should you not use a saga? If orders and inventory can live in one database, one transaction covers both. Then the database gives you rollback and isolation."
+  },
+  {
+   "id": "j2",
+   "text": "The card provider is still outside, so authorize and capture stay separate. But you have fewer steps to undo. Split the data only if you have a good reason.",
+   "concept": true
+  },
+  {
+   "id": "k1",
+   "text": "In an interview, you can say it like this. Each service commits its own local transaction. I create a pending order, authorize the card, reserve the ticket, and only then capture."
+  },
+  {
+   "id": "k2",
+   "text": "If a step before the capture is refused, I compensate. After the capture, I only retry forward."
+  },
+  {
+   "id": "k3",
+   "text": "The cost: I have to write every compensation, others can see unfinished work, and a person must handle a compensation that keeps failing.",
+   "concept": true
+  },
+  {
+   "id": "l1",
+   "text": "In one sentence:"
+  },
+  {
+   "id": "l2",
+   "text": "a saga is a sequence of local transactions, with compensations before the point of no return, and retries after it."
+  }
+ ]
+}

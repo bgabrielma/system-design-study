@@ -1,0 +1,32 @@
+{
+ "resumo": "One purchase changes three databases, so no single rollback can undo it. A saga commits each step on its own, undoes the finished steps with compensations, and after the point of no return it only retries.",
+ "chapters": [
+  {"at": "Ana is on", "label": "One purchase, three databases"},
+  {"at": "Can one transaction", "label": "Two-phase commit and its cost"},
+  {"at": "The usual alternative", "label": "The saga, step by step"},
+  {"at": "Now the same failure.", "label": "Compensation"},
+  {"at": "But not every failure", "label": "Retry or go back"},
+  {"at": "Now, why does", "label": "The point of no return"},
+  {"at": "A compensation can fail", "label": "When a compensation fails"},
+  {"at": "A saga has one", "label": "No isolation, and what helps"},
+  {"at": "So when should", "label": "When not to use it, and the interview"}
+ ],
+ "concepts": [
+  {"at": "A transaction inside one", "term": "Local transaction", "def": "A transaction inside one service's own database. It can't undo work in another database."},
+  {"at": "Authorize: Ana's", "term": "Authorize and capture", "def": "Authorize: the bank reserves the money. Capture: the shop takes it."},
+  {"at": "two-phase commit. One", "term": "Two-phase commit", "def": "All databases promise first, then all commit. They keep their locks while they wait for the coordinator."},
+  {"at": "a saga: a sequence", "term": "Saga", "def": "A sequence of local transactions. Each one commits on its own."},
+  {"at": "a compensation: a second", "term": "Compensation", "def": "A new transaction, written by you, that reverses the effect of a finished step. The history stays."},
+  {"at": "This is forward", "term": "Forward recovery", "def": "The failure is temporary: repeat the step until it works."},
+  {"at": "This is backward", "term": "Backward recovery", "def": "The answer is a final no: compensate the finished steps."},
+  {"at": "The capture is the", "term": "Pivot", "def": "The point of no return. Steps before it can be undone, steps after it are repeated until they work."},
+  {"at": "running it twice has", "term": "Idempotent", "def": "Running it twice has the same effect as running it once."},
+  {"at": "This is a semantic", "term": "Semantic lock", "def": "A status in your own data, such as pending, that says a saga is still working here."},
+  {"at": "That's eventual consistency.", "term": "Eventual consistency", "def": "The databases disagree for a short time, and agree when the saga ends."}
+ ],
+ "quiz": [
+  {"q": "A food app has the services orders, payments and kitchen. Payments asks the card provider to authorize a payment, and no answer comes back. What should it do first?", "opts": ["Cancel the order, because the payment failed", "Send the same request again, with the same key", "Send a new request, with a new key"], "ok": 1, "why": "No answer means that the result is unknown: the card may be authorized already. The same idempotency key stops the request from running twice."},
+  {"q": "The food app also sends an email: \"Your food is coming\". When should the saga send it?", "opts": ["As soon as the order is created as pending", "Right after the card is authorized", "After the capture, when it can't go back any more"], "ok": 2, "why": "An email can't be undone. Before the capture, the saga can still go back, and a second email would have to explain."},
+  {"q": "The kitchen refuses the order. The card is authorized, and nothing was captured. Which action undoes the payment step?", "opts": ["Cancel the authorization", "Refund the payment", "Roll back the payments database"], "ok": 0, "why": "A refund is for captured money. A rollback is too late, because payments has already committed. So the saga runs a new action that cancels the authorization."}
+ ]
+}
