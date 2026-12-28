@@ -1,0 +1,31 @@
+{
+ "resumo": "A load balancer can only choose by what it can read. Layer 4 reads addresses and ports, so it picks a server once per connection. Layer 7 opens the message and reads the HTTP request, so it can pick one for every request. An algorithm makes the choice: in turns, by current load, or by a hash.",
+ "chapters": [
+  {"at": "The order", "label": "One address, three servers"},
+  {"at": "Start with the one", "label": "Layer 4: per connection"},
+  {"at": "Now watch", "label": "900 requests on one server"},
+  {"at": "So let the balancer", "label": "Layer 7: per request"},
+  {"at": "Reading has", "label": "The price of reading"},
+  {"at": "Now, how does it", "label": "The algorithms"},
+  {"at": "And when do", "label": "When to pick each"}
+ ],
+ "concepts": [
+  {"at": "a layer 4 load", "term": "L4 load balancer", "def": "Reads addresses and ports only. One connection, one choice of server."},
+  {"at": "it passes straight", "term": "TLS passthrough", "def": "The balancer forwards encrypted traffic as it is. The certificate stays on the servers."},
+  {"at": "The balancer chose", "term": "Uneven load", "def": "All requests of one long connection land on one server, because L4 chose only once."},
+  {"at": "TLS ends here", "term": "TLS termination", "def": "The balancer holds a certificate and decrypts, so it can read what is inside."},
+  {"at": "a layer 7 load", "term": "L7 load balancer", "def": "A reverse proxy that reads the HTTP request. One request, one choice of server."},
+  {"at": "The path gives", "term": "Routing by path", "def": "Only possible when the balancer can read the request: /report to one group, /orders to another."},
+  {"at": "adds the real", "term": "X-Forwarded-For", "def": "The header that carries the client's address, because the server now sees the balancer's."},
+  {"at": "The simplest is round", "term": "Round robin", "def": "The servers take turns. Weights give bigger servers more turns. It ignores the current load."},
+  {"at": "Least connections is dynamic", "term": "Least connections", "def": "Picks the server with the fewest active connections. Good for slow or uneven requests."},
+  {"at": "Consistent hashing fixes", "term": "Consistent hashing", "def": "Servers and clients on a ring. With a new server, only a small part of the clients move."},
+  {"at": "a sticky session", "term": "Sticky session", "def": "A cookie sends the client back to the same server. If that server stops, the sessions in its memory are lost."},
+  {"at": "Many systems use", "term": "Both together", "def": "Layer 4 at the front takes the connections. Layer 7 behind it reads the requests."}
+ ],
+ "quiz": [
+  {"q": "One client sends 1,200 requests over one HTTP/2 connection to an L4 balancer with 4 servers. How are they spread?", "opts": ["300 on each server", "All 1,200 on one server", "600 on each of two servers"], "ok": 1, "why": "L4 chooses once, when the connection opens. Every request on that connection goes to the same server."},
+  {"q": "You want /checkout on newer machines and everything else on older ones, on the same domain. What do you need?", "opts": ["An L4 balancer, because it is closer to the network", "Either one, because both see the port", "An L7 balancer, because only the path tells them apart"], "ok": 2, "why": "Address and port are the same for both. Only the HTTP request says which path it is."},
+  {"q": "You need to balance connections from your services to a pool of message brokers that do not speak HTTP. Which fits?", "opts": ["L4: it only needs addresses and ports", "L7: it reads any protocol", "L7: it is needed for long connections"], "ok": 0, "why": "An HTTP balancer has no request to read here. An L4 balancer does not care what is inside the connection."}
+ ]
+}

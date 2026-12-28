@@ -1,0 +1,234 @@
+{
+ "title": "L4 vs L7 load balancers",
+ "sub": "Choosing a server per connection, or per request",
+ "lang": "en",
+ "lines": [
+  {
+   "id": "a1",
+   "text": "The order reaches London, at the address DNS gave out."
+  },
+  {
+   "id": "a2",
+   "text": "But that address isn't an API server. Behind it, there are three."
+  },
+  {
+   "id": "a3",
+   "text": "The address belongs to a load balancer. Its job is to pick one of them."
+  },
+  {
+   "id": "a4",
+   "text": "And how it picks depends on one thing: how much of the message it can read.",
+   "concept": true
+  },
+  {
+   "id": "b1",
+   "text": "Start with the one that reads the least. It only looks at the outside of each packet: the addresses, and the ports."
+  },
+  {
+   "id": "b2",
+   "text": "When a new connection opens, it picks a server. Say, server B."
+  },
+  {
+   "id": "b3",
+   "text": "From then on, every packet of that connection goes to B."
+  },
+  {
+   "id": "b4",
+   "text": "Another client connects, and that's a new choice. Maybe A this time. With many clients, the load spreads out fine.",
+   "concept": true
+  },
+  {
+   "id": "b5",
+   "text": "It has to. A connection is state, and only B remembers this one. Server C would just send a reset.",
+   "concept": true
+  },
+  {
+   "id": "b6",
+   "text": "This is a layer 4 load balancer. Layer 4 is transport: TCP. One connection, one choice.",
+   "concept": true
+  },
+  {
+   "id": "b7",
+   "text": "And TLS? In the simplest setup, it passes straight through, still encrypted. The certificate stays on the servers.",
+   "concept": true
+  },
+  {
+   "id": "c1",
+   "text": "Now watch it struggle."
+  },
+  {
+   "id": "c2",
+   "text": "A busy client opens one HTTP/2 connection, keeps it open, and sends 900 requests through it."
+  },
+  {
+   "id": "c3",
+   "text": "The balancer chose once. So all 900 land on B. A and C sit idle.",
+   "concept": true
+  },
+  {
+   "id": "c4",
+   "text": "There's a second problem. One endpoint, GET slash report, is heavy. You want it on a server of its own, away from the orders."
+  },
+  {
+   "id": "c5",
+   "text": "But the path is inside the encrypted part. This balancer can't see it.",
+   "concept": true
+  },
+  {
+   "id": "d1",
+   "text": "So let the balancer open the message."
+  },
+  {
+   "id": "d2",
+   "text": "The client's TCP connection ends here. TLS ends here too, so now the balancer holds a certificate."
+  },
+  {
+   "id": "d3",
+   "text": "It can read the whole request: the method, the path, the headers."
+  },
+  {
+   "id": "d4",
+   "text": "Then it passes the request on, over a separate connection to the server it picked.",
+   "concept": true
+  },
+  {
+   "id": "d5",
+   "text": "This is a layer 7 load balancer. Layer 7 is the application: HTTP. One request, one choice.",
+   "concept": true
+  },
+  {
+   "id": "e1",
+   "text": "Now replay the busy client. Same single connection, same 900 requests."
+  },
+  {
+   "id": "e2",
+   "text": "But each one gets its own choice. Spread evenly, that's 300 per server.",
+   "concept": true
+  },
+  {
+   "id": "e3",
+   "text": "And the report? The path gives it away. Orders go to A and B. The report goes to C.",
+   "concept": true
+  },
+  {
+   "id": "f1",
+   "text": "Reading has a price. The balancer has to decrypt and parse every request. And it sees all of it in plain text."
+  },
+  {
+   "id": "f2",
+   "text": "The server doesn't see the client's address any more, either. It sees the balancer's. So the balancer adds the real one in a header.",
+   "concept": true
+  },
+  {
+   "id": "f3",
+   "text": "It also has to speak the protocol. If it isn't HTTP, there's no path to read.",
+   "concept": true
+  },
+  {
+   "id": "m1",
+   "text": "Now, how does it choose? It follows an algorithm. Layer 4 applies it to connections, and layer 7 to requests."
+  },
+  {
+   "id": "m2",
+   "text": "The simplest is round robin. A, then B, then C, then A again. It works well when the servers are equal, and the requests cost about the same.",
+   "concept": true
+  },
+  {
+   "id": "m3",
+   "text": "Say C is twice as big. Weighted round robin gives it a weight of two. So out of every four requests, A gets one, B gets one, and C gets two.",
+   "concept": true
+  },
+  {
+   "id": "m4",
+   "text": "But round robin doesn't look at how busy a server is. Say A gets several slow reports. A still receives its turn, so its requests can pile up."
+  },
+  {
+   "id": "m5",
+   "text": "So round robin is static: it ignores the current load. Least connections is dynamic. It picks the server with the fewest active connections. A has ten, B has three, C has seven. So the next one goes to B."
+  },
+  {
+   "id": "m6",
+   "text": "That fits slow requests, and long connections, like WebSockets. On layer 7, the same idea can count the requests in progress.",
+   "concept": true
+  },
+  {
+   "id": "m7",
+   "text": "It has a trap. A new server has zero connections, so it can get every new one until it catches up. Some balancers have a slow start: it raises the new server's share little by little.",
+   "concept": true
+  },
+  {
+   "id": "m8",
+   "text": "Least response time also measures how fast each server answers, and prefers the quick ones. But a broken server can return errors very fast, and look like the best one. So errors must count too.",
+   "concept": true
+  },
+  {
+   "id": "m9",
+   "text": "And if there are many balancers, each one often sees only its own connections. They can all pick the same server, and overload it. So some pick two servers at random, and take the less busy one. That's called power of two choices.",
+   "concept": true
+  },
+  {
+   "id": "m10",
+   "text": "Sometimes, the same client should reach the same server, for example because its data is in that server's cache. Then use a hash: a calculation turns the client's address into a number. Divide it by the number of servers, and the remainder picks the server."
+  },
+  {
+   "id": "m11",
+   "text": "Two problems. A whole office can share one address, so all of it lands on one server. And if you go from three servers to four, about three in four clients move to another server.",
+   "concept": true
+  },
+  {
+   "id": "m12",
+   "text": "Consistent hashing fixes the second problem. Each server gets many places on a ring. Each client gets one, and goes to the next server on it. Add a fourth server, and on average only about one in four clients move.",
+   "concept": true
+  },
+  {
+   "id": "m12b",
+   "text": "Many layer 4 balancers hash the whole connection: the protocol, and both addresses and ports. One connection stays on one server. A new one from the same client can go to another.",
+   "concept": true
+  },
+  {
+   "id": "m12c",
+   "text": "Layer 7 has another way: a cookie that remembers the server. That's a sticky session. But if that server stops, the sessions in its memory are lost. A shared session store avoids that.",
+   "concept": true
+  },
+  {
+   "id": "m13",
+   "text": "So, equal servers and similar requests: round robin. Different sizes: add weights. Slow or uneven requests: least connections. Same client, same server: a hash of its address, or a cookie.",
+   "concept": true
+  },
+  {
+   "id": "m14",
+   "text": "The balancer also tests each server again and again. That's a health check. Normally, the algorithm chooses only between servers that pass.",
+   "concept": true
+  },
+  {
+   "id": "g1",
+   "text": "And when do you pick layer 4, or layer 7?"
+  },
+  {
+   "id": "g2",
+   "text": "Layer 4, when the traffic isn't HTTP, or when nothing in the middle may decrypt it. For example, connections to a group of database servers."
+  },
+  {
+   "id": "g3",
+   "text": "Layer 7, when the choice depends on the request. For example, reports to one group, orders to another.",
+   "concept": true
+  },
+  {
+   "id": "g4",
+   "text": "Many systems use both: layer 4 at the front, and layer 7 behind it.",
+   "concept": true
+  },
+  {
+   "id": "h1",
+   "text": "In one sentence:"
+  },
+  {
+   "id": "h2",
+   "text": "layer 4 chooses once per connection, without looking inside. Layer 7 chooses for every request, because it reads them."
+  },
+  {
+   "id": "h3",
+   "text": "Either way, your order is now on one server. And that server runs Node."
+  }
+ ]
+}

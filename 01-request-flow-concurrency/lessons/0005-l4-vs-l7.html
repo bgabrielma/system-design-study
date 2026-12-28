@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: L4 vs L7 load balancers</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="l4-vs-l7/video.html">Video</a></p>
+<h1>Practice: L4 vs L7 load balancers</h1>
+<p>Fourteen questions, new systems and new numbers. Answer from memory, without going back to the video. The goal is the interview answer to "when would you pick an L4 load balancer, and when an L7?", and the right algorithm for each kind of traffic.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in the last question is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://www.rfc-editor.org/rfc/rfc7098.html#section-3">RFC 7098 §3, "Summary of Server Farm Load-Balancing Techniques"</a>. Three pages, no vendor, with a diagram that shows both kinds working together.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const rfc = (n, s) => `https://www.rfc-editor.org/rfc/rfc${n}.html#section-${s}`;
+const NGX = 'https://nginx.org/en/docs/http/';
+const AWS = 'https://docs.aws.amazon.com/elasticloadbalancing/latest/';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'L4 vs L7', [
+  {type: 'choice', topic: 'What L4 can read (video 0:26)',
+   q: '<p>An L4 balancer passes TLS straight through to six servers. Which of these can it use to choose one?</p>',
+   opts: ['The source address and port', 'The method and the path', 'The host and the cookie'],
+   why: 'Addresses and ports are on the outside of every packet. The path, the method and the cookies are HTTP, and here HTTP is encrypted.' + src(rfc(7098, 3), 'RFC 7098 §3') + ',' + src(rfc(8446, 1), 'RFC 8446 §1')},
+
+  {type: 'fill', topic: 'One long connection (video 1:20)',
+   q: '<p>A gRPC client opens <strong>one</strong> HTTP/2 connection and sends <strong>3,000</strong> requests over it. There are <strong>6</strong> servers behind the balancer. How many requests does the busiest server get with an L4 balancer, and with an L7 balancer that spreads them evenly?</p>',
+   fields: [{label: 'L4: busiest server', ok: '3000'}, {label: 'L7: each server', ok: '500'}],
+   hint: 'Count the choices, not the requests. How many times does each balancer choose?',
+   why: 'L4 chooses once, so one server gets all 3,000. L7 chooses for each request: 3,000 ÷ 6 = 500.' + src(rfc(9113, '9.1'), 'RFC 9113 §9.1') + ',' + src(AWS + 'userguide/how-elastic-load-balancing-works.html#routing-algorithm', 'AWS, routing algorithm')},
+
+  {type: 'fill', topic: 'Counting the choices (video 2:10)',
+   q: '<p><strong>12</strong> clients each open <strong>5</strong> connections, and send <strong>40</strong> requests over each connection. How many times does each balancer choose a server?</p>',
+   fields: [{label: 'L4 chooses', ok: '60', unit: 'times'}, {label: 'L7 chooses', ok: '2400', unit: 'times'}],
+   hint: 'One of them counts connections. The other one counts requests.',
+   why: 'Connections: 12 × 5 = 60. Requests: 60 × 40 = 2,400. With 60 choices, L4 can spread this load well enough. The trouble starts when there are few connections and each one is busy.' + src(rfc(7098, 3), 'RFC 7098 §3')},
+
+  {type: 'choice', topic: 'Why a connection stays on one server (video 0:46)',
+   q: '<p>An L4 balancer sent a new connection to server 2. Seconds later server 2 is overloaded, and server 5 is free. Where does the next packet of that connection go?</p>',
+   opts: ['Server 2, which holds the connection', 'Server 5, which has free capacity', 'Either one, since packets are independent'],
+   why: 'The state of the connection exists only on server 2. Server 5 would answer with a reset.' + src(rfc(3234, '2.8'), 'RFC 3234 §2.8') + ',' + src(rfc(9293, '3.5.2'), 'RFC 9293 §3.5.2')},
+
+  {type: 'choice', topic: 'Routing by path (video 2:25)',
+   q: '<p>On one domain, <code>/images</code> should go to one group of servers and <code>/api</code> to another. Which balancer, and why?</p>',
+   opts: ['L7, because it reads the path', 'L4, because it reads the port', 'L4, because it reads the address'],
+   why: 'Both use the same domain, address and port, so nothing on the outside tells them apart. Only the request itself does.' + src(AWS + 'application/introduction.html', 'AWS, Application Load Balancer') + ',' + src(rfc(9110, '3.7'), 'RFC 9110 §3.7')},
+
+  {type: 'choice', topic: 'Keeping it encrypted (video 6:33)',
+   q: '<p>A payments team has one rule: only their own servers may decrypt the traffic. What do you put in front of those servers?</p>',
+   opts: ['L4, passing TLS through', 'L7, ending TLS there', 'L7, encrypting it again'],
+   why: 'With passthrough the key stays on the servers. An L7 balancer has to decrypt to read the request, even if it encrypts again on the way to the server.' + src(AWS + 'network/load-balancer-listeners.html', 'AWS, NLB listeners')},
+
+  {type: 'choice', topic: 'Who ends TLS (video 1:47)',
+   q: '<p>A browser opens an HTTPS page that sits behind an L7 balancer. Whose certificate does the browser check?</p>',
+   opts: ['The one the balancer holds', 'The one the server holds', 'The one the resolver holds'],
+   why: 'The browser\'s connection ends at the balancer, so that is who has to prove its identity. What happens between the balancer and the server is another connection.' + src(rfc(7098, 3), 'RFC 7098 §3') + ',' + src(AWS + 'application/create-https-listener.html', 'AWS, HTTPS listeners')},
+
+  {type: 'choice', topic: 'The address in the log (video 2:39)',
+   q: '<p>You move a service behind an L7 balancer. Now its log shows the same client for every request:</p><pre>10.0.3.7 GET /cart 200\n10.0.3.7 GET /help 200\n10.0.3.7 POST /cart 201</pre><p>What is <code>10.0.3.7</code>, most likely?</p>',
+   opts: ['The balancer, opening its own connections', 'One client, sending all the requests', 'The resolver, forwarding all the lookups'],
+   why: 'The server only sees who connects to it, and that is now the balancer. Log the <code>X-Forwarded-For</code> header to get the real client back.' + src(AWS + 'application/x-forwarded-headers.html', 'AWS, X-Forwarded headers')},
+
+  {type: 'choice', topic: 'L4 that also ends TLS (video 1:00)',
+   q: '<p>Your L4 balancer gets a certificate and now ends TLS itself. It still works per connection. The gRPC client with one connection still overloads one server. What changes for it?</p>',
+   opts: ['Nothing: one choice per connection', 'Everything: one choice per request', 'Something: one choice per path'],
+   why: 'Ending TLS and choosing per request are two different things. A balancer can decrypt and still send the whole connection to one server.' + src(AWS + 'network/load-balancer-listeners.html', 'AWS, NLB listeners') + ',' + src(AWS + 'network/introduction.html', 'AWS, Network Load Balancer')},
+
+  {type: 'choice', topic: 'Slow and fast requests (video 3:37)',
+   q: '<p>Four equal servers are behind a balancer. Most requests take 20 ms, but some exports take 30 seconds. With round robin, one server sometimes has five exports while another has none. Which algorithm fits better?</p>',
+   opts: ['Least connections, it looks at current load', 'Weighted round robin, it knows server size', 'A hash of the address, it spreads clients'],
+   why: 'The servers are equal, so weights change nothing. A server that is busy with exports has more open connections, so new work goes to the others.' + src(NGX + 'ngx_http_upstream_module.html#least_conn', 'NGINX, least_conn')},
+
+  {type: 'choice', topic: 'A hash when a server is added (video 5:05)',
+   q: '<p>Each server keeps the data of its own clients in a local cache. The balancer hashes the client address, divides by the number of servers, and uses the remainder. You go from 5 servers to 6. What happens?</p>',
+   opts: ['Most clients move, away from their data', 'About one client in six moves to server 6', 'No client moves, only new clients use it'],
+   why: 'The divisor changes, so most remainders change too. Consistent hashing is the one that moves only about one in six.' + src(NGX + 'ngx_http_upstream_module.html#hash', 'NGINX, hash')},
+
+  {type: 'choice', topic: 'A new server with zero connections (video 4:03)',
+   q: '<p>A balancer uses least connections over ten busy servers with long connections. You add server 11, and it has just started. What is the risk in its first seconds?</p>',
+   opts: ['It gets almost every new connection', 'It gets one new connection in eleven', 'It gets none until the others are full'],
+   why: 'It has the fewest connections, so it wins every choice until it catches up. A slow start raises its share little by little.' + src('https://docs.haproxy.org/3.0/configuration.html', 'HAProxy, leastconn')},
+
+  {type: 'choice', topic: 'A server that fails fast (video 4:17)',
+   q: '<p>After a bad deploy, server 3 answers every request with an error in 2 ms. The healthy servers need 80 ms. The balancer uses least response time and does not count errors. What happens?</p>',
+   opts: ['Server 3 gets more requests than before', 'Server 3 gets fewer requests than before', 'Server 3 gets the same share as before'],
+   why: 'It looks like the fastest server, so it attracts traffic. The balancer must count errors, and a health check should take the server out.' + src('https://sre.google/sre-book/load-balancing-datacenter/', 'Google SRE book')},
+
+  {type: 'recall', topic: 'Choosing between L4 and L7',
+   q: '<p>An interviewer asks: "When would you pick an L4 load balancer, and when an L7? Give me one example of each." Say it out loud, then write it in three or four sentences.</p>',
+   points: ['L4 reads addresses and ports, and chooses once per connection.', 'L7 ends the connection and TLS, reads the HTTP request, and can choose for every request.', 'L4 example: traffic that is not HTTP, such as a database, or traffic that nothing in the middle may decrypt.', 'L7 example: sending one path to its own servers, or spreading the requests of one long HTTP/2 connection.']},
+]);
+</script>
+</body>
+</html>
