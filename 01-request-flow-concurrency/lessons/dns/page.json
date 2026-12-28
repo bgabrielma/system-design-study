@@ -1,0 +1,25 @@
+{
+ "resumo": "No single server knows every name. Each one knows its own part and who to ask next, so a lookup walks from cache to cache, then from root down to the server that holds the record. TTLs keep that walk rare.",
+ "chapters": [
+  {"at": "Your browser", "label": "A name is not an address"},
+  {"at": "Start with the cheap", "label": "Caches, then the walk"},
+  {"at": "Now look", "label": "Recursive and iterative"},
+  {"at": "Nobody wants", "label": "TTL, and stale copies"},
+  {"at": "In one sentence", "label": "In one sentence"}
+ ],
+ "concepts": [
+  {"at": "who to ask next", "term": "Delegation", "def": "Each server knows its own part of the names, and which servers know the next part."},
+  {"at": "a recursive resolver", "term": "Recursive resolver", "def": "The server that does the whole lookup for your machine, and keeps a cache."},
+  {"at": "a root server", "term": "Root and TLD servers", "def": "They do not hold the address. They point to the servers one step closer to it."},
+  {"at": "the authoritative server", "term": "Authoritative server", "def": "Holds the real record, not a copy."},
+  {"at": "a recursive query", "term": "Recursive query", "def": "Ask once, get the final answer. Your machine sends this one."},
+  {"at": "That's iterative", "term": "Iterative queries", "def": "Ask, get a pointer, ask the next server yourself. The resolver sends these."},
+  {"at": "the TTL", "term": "TTL", "def": "How many seconds a copy may stay in a cache. The owner of the record sets it."},
+  {"at": "But copies go", "term": "Stale copy", "def": "After a change, a cache may give the old address until its TTL runs out."}
+ ],
+ "quiz": [
+  {"q": "A resolver with an empty cache looks up mail.blog.example. Which server gives it the address?", "opts": ["A root server", "The .example server", "The blog.example server"], "ok": 2, "why": "Root and .example only point to the next server. The authoritative server for blog.example holds the record."},
+  {"q": "A record has a TTL of 900 seconds. Your resolver cached it 600 seconds ago. How long can it still use that copy?", "opts": ["300 seconds", "600 seconds", "900 seconds"], "ok": 0, "why": "A copy ages in the cache: 900 minus 600 leaves 300 seconds."},
+  {"q": "You will move a service to a new address tomorrow. The TTL is one day. What helps most today?", "opts": ["Lower the TTL now", "Raise the TTL now", "Lower the TTL during the move"], "ok": 0, "why": "Copies taken before the change live for up to a day. Lowering the TTL a day ahead means only short-lived copies are left when you move."}
+ ]
+}

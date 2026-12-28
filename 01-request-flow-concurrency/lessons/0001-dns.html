@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: DNS resolution</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="dns/video.html">Video</a></p>
+<h1>Practice: DNS resolution</h1>
+<p>Nine questions, a new name and new numbers. Answer from memory, without going back to the video. The goal is the first part of the interview answer to "what happens when you type a URL?"</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 9 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://www.rfc-editor.org/rfc/rfc1034.html#section-5.3.3">RFC 1034 §5.3.3, "Algorithm"</a>. It is short: the four steps a resolver follows, in order.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const RFC = 'https://www.rfc-editor.org/rfc/rfc1034.html';
+const TERMS = 'https://www.rfc-editor.org/rfc/rfc9499.html';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'DNS resolution', [
+  {type: 'choice', topic: 'What the root server knows (video 0:51)',
+   q: '<p>A resolver with an empty cache looks up <code>cdn.photos.example</code>. What does the root server send back?</p>',
+   opts: ['The name servers for <code>.example</code>', 'The name servers for <code>photos.example</code>', 'The final address of <code>cdn.photos.example</code>'],
+   why: 'A server that does not hold the answer points to one that is closer to it. From the root, one step closer is the top-level domain.' + src(RFC + '#section-4.3.1', 'RFC 1034 §4.3.1') + ',' + src(TERMS + '#section-2', 'RFC 9499 §2')},
+
+  {type: 'fill', topic: 'Counting the walk (video 0:49)',
+   q: '<p>Every cache is empty. One server runs <code>.example</code>, and another one runs <code>photos.example</code>, which holds the record. How many questions does each machine send to find <code>cdn.photos.example</code>?</p>',
+   fields: [{label: 'Your laptop sends', ok: '1'}, {label: 'The resolver sends', ok: '3'}],
+   hint: 'Only one of the two follows pointers. Count the servers it has to visit.',
+   why: 'Your laptop asks the resolver once. The resolver asks root, <code>.example</code> and <code>photos.example</code>: three.' + src(RFC + '#section-5.3.3', 'RFC 1034 §5.3.3')},
+
+  {type: 'choice', topic: 'Recursive or iterative (video 1:14)',
+   q: '<p>A server gets a question it cannot answer from its own data. It replies: "ask that server over there." Which mode is this?</p>',
+   opts: ['Iterative: the asker keeps going', 'Recursive: the server keeps going', 'Authoritative: the server is final'],
+   why: 'In iterative mode the server refers the client to another server, and the client pursues the question. In recursive mode the server would pursue it and never send a pointer.' + src(RFC + '#section-2.3', 'RFC 1034 §2.3') + ',' + src(RFC + '#section-4.3.1', '§4.3.1')},
+
+  {type: 'choice', topic: 'A warm resolver (video 0:46)',
+   q: '<p>The resolver has just looked up <code>cdn.photos.example</code>. Now someone asks for <code>www.photos.example</code>, for the first time. Which server does the resolver ask first?</p>',
+   opts: ['The <code>photos.example</code> server', 'The root server', 'The <code>.example</code> server'],
+   why: 'The resolver also caches the pointers it followed. It starts from the closest servers it already knows, so root and <code>.example</code> are skipped while those pointers are still valid.' + src(RFC + '#section-5.3.3', 'RFC 1034 §5.3.3')},
+
+  {type: 'fill', topic: 'What is left of a TTL (video 1:32)',
+   q: '<p>The record has a TTL of <strong>600</strong> seconds. The resolver stored it <strong>450</strong> seconds ago. Your laptop asks the resolver now and stores the answer too. For how many seconds may your laptop keep it?</p>',
+   fields: [{label: 'Your laptop', ok: '150', unit: 's'}],
+   hint: 'A copy ages while it sits in a cache. The resolver passes on what is left, not the original number.',
+   why: '600 − 450 = 150. That is why the TTL you see in <code>dig</code> goes down each time you ask a resolver.' + src(RFC + '#section-6.2.1', 'RFC 1034 §6.2.1')},
+
+  {type: 'choice', topic: 'An old address after a move (video 1:43)',
+   q: '<p>You moved the CDN to a new address ten minutes ago. The TTL is one hour. Your phone reaches the new machine, a colleague still reaches the old one. What is the likely reason?</p>',
+   opts: ['A cache still holds the old record', 'The root server has the old record', 'The browser did not use the resolver'],
+   why: 'The old copy may stay in a cache until its TTL runs out. Root never held the address, so it cannot be out of date about it.' + src(RFC + '#section-3.6', 'RFC 1034 §3.6')},
+
+  {type: 'fill', topic: 'Lowering a TTL in time (video 1:51)',
+   q: '<p>The TTL is <strong>7200</strong> seconds. You plan a move at <strong>14:00</strong> and want every cache to follow within 60 seconds. You will lower the TTL to 60 first. What is the latest hour to do that?</p>',
+   fields: [{label: 'Hour (24 h)', ok: '12', unit: ':00'}],
+   hint: 'Someone may cache the record one second before you change it. How long can that copy live?',
+   why: 'A copy taken just before the change still carries 7200 seconds, which is 2 hours. Lower it by 12:00, and by 14:00 every copy left has a TTL of 60 at most.' + src(RFC + '#section-3.6', 'RFC 1034 §3.6')},
+
+  {type: 'choice', topic: 'Who really knows (video 1:04)',
+   q: '<p>Two servers both answer <code>cdn.photos.example</code> with the same address. Only one of them is authoritative. What makes it so?</p>',
+   opts: ['It holds the zone data itself', 'It answered faster than the other', 'It sits closer to the root'],
+   why: 'An authoritative server knows the zone from its own data and does not need to ask anyone. The other one is handing out a copy from its cache.' + src(TERMS + '#section-6', 'RFC 9499 §6')},
+
+  {type: 'recall', topic: 'Explaining a DNS lookup',
+   q: '<p>An interviewer asks: "I type a URL and press Enter. What happens before the browser can open a connection?" Say it out loud, then write it in three or four sentences.</p>',
+   points: ['Caches come first: the browser, then the operating system, then the recursive resolver.', 'If they are empty, the resolver asks root, then the top-level domain, then the authoritative server.', 'Root and the top-level domain only point to the next server. The authoritative one holds the record.', 'The answer is cached on the way back, for as long as its TTL allows.']},
+]);
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+{
+ "title": "DNS resolution",
+ "sub": "How a name becomes an address",
+ "lang": "en",
+ "lines": [
+  {"id": "a1", "text": "Your browser is about to send an order to API dot shop dot example."},
+  {"id": "a2", "text": "But the network can't deliver to a name. It delivers to an address."},
+  {"id": "a3", "text": "So the name has to become an address first.", "concept": true},
+  {"id": "a4", "text": "The early internet kept every name in one shared file. It grew too big to copy around."},
+  {"id": "a5", "text": "So today, no single server knows them all. Each one knows its own part, and who to ask next.", "concept": true},
+
+  {"id": "b1", "text": "Start with the cheap places. The browser looks in its own cache. Then it asks the operating system, which keeps one too."},
+  {"id": "b2", "text": "Both empty. So the question leaves your machine, and goes to a recursive resolver."},
+  {"id": "b3", "text": "That's a server that does the legwork for you. It checks its cache. Nothing there either."},
+  {"id": "b4", "text": "So it asks a root server. Root doesn't have the address. But it knows who runs dot example."},
+  {"id": "b5", "text": "The dot example servers don't have it either. But they know who runs shop dot example."},
+  {"id": "b6", "text": "And that one has the answer. It's the authoritative server: it holds the real record.", "concept": true},
+
+  {"id": "c1", "text": "Now look at who did the work."},
+  {"id": "c2", "text": "Your machine asked once, and got a final answer. That's a recursive query."},
+  {"id": "c3", "text": "The resolver asked three times, and followed each pointer to the next. That's iterative.", "concept": true},
+
+  {"id": "d1", "text": "Nobody wants to repeat that for every request. So on the way back, each cache keeps a copy."},
+  {"id": "d2", "text": "For how long? The record says so. That's the TTL, the time to live. Here, 300 seconds."},
+  {"id": "d3", "text": "Until then, the next lookup stops at the first cache that has it. Root never hears about it.", "concept": true},
+  {"id": "d4", "text": "But copies go stale. Move the API to a new address, and some caches hand out the old one until their time runs out."},
+  {"id": "d5", "text": "So well before a planned move, lower the TTL.", "concept": true},
+
+  {"id": "e1", "text": "In one sentence:"},
+  {"id": "e2", "text": "caches first, then root, dot example, and the authoritative server."},
+  {"id": "e3", "text": "The browser has the address. Now it needs a connection."}
+ ]
+}
