@@ -1,0 +1,25 @@
+{
+ "resumo": "Several locations announce the same IP address, and routers send each user to the one with the best route. When a location fails, it must withdraw its route. The address never changes, so nobody waits for a TTL.",
+ "chapters": [
+  {"at": "A resolver is", "label": "One address, one place"},
+  {"at": "So provider A", "label": "Three locations, one address"},
+  {"at": "So who picks", "label": "Routers pick the location"},
+  {"at": "Now the server", "label": "A location fails"},
+  {"at": "Compare that with", "label": "Compared with DNS failover"},
+  {"at": "There's one more", "label": "The limit: long connections"}
+ ],
+ "concepts": [
+  {"at": "announces a route", "term": "Announce a route", "def": "A location tells the routers: you can reach this address through me."},
+  {"at": "called BGP", "term": "BGP", "def": "The protocol that routers use on the internet to pass routes to each other."},
+  {"at": "That's anycast", "term": "Anycast", "def": "One address, announced from many locations. The routers pick the location."},
+  {"at": "The nearest location", "term": "Nearest", "def": "The location with the best route, not the one with the fewest kilometres."},
+  {"at": "withdraws its route", "term": "Withdraw a route", "def": "A location that fails its own check stops announcing the address."},
+  {"at": "the address never", "term": "No TTL wait", "def": "No record is edited, so no cached copy has to expire. Routers still need time to hear the news."},
+  {"at": "must stay stable", "term": "Stable route", "def": "A route change in the middle of a TCP connection breaks that connection."}
+ ],
+ "quiz": [
+  {"q": "A name server uses one address in Tokyo, Sydney and Lima. Who decides which location gets a question from Osaka?", "opts": ["The resolver in Osaka", "The routers on the way", "The record's TTL"], "ok": 1, "why": "The resolver only knows the address. Each router compares its routes for that address and uses the best one."},
+  {"q": "The server in Lima is dead, but Lima still announces its route. What happens to users who were sent to Lima?", "opts": ["They get no answer", "They move to Sydney", "They wait for the TTL"], "ok": 0, "why": "Routers only follow routes. Until Lima withdraws its route, the questions keep going to the dead server."},
+  {"q": "Which exchange is most likely to be hit by a route change?", "opts": ["A DNS question in one packet", "A TCP connection open for an hour", "A DNS answer in one packet"], "ok": 1, "why": "The route must stay stable for longer than the exchange takes. An hour gives the route much more time to change."}
+ ]
+}

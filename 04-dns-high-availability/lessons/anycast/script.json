@@ -1,0 +1,49 @@
+{
+ "title": "Anycast",
+ "sub": "One address, many locations",
+ "lang": "en",
+ "lines": [
+  {"id": "a1", "text": "A resolver is looking for API dot shop dot example. So it asks a name server of provider A."},
+  {"id": "a2", "text": "That name server has an address too. And normally, one address means one place."},
+  {"id": "a3", "text": "Say that place is New York. Then a question from Paris crosses the Atlantic, and so does the answer."},
+  {"id": "a4", "text": "And if New York fails, nobody at this address answers.", "concept": true},
+
+  {"id": "b1", "text": "So provider A adds two more locations: London and Madrid."},
+  {"id": "b2", "text": "But it doesn't give them new addresses. All three use the same one."},
+  {"id": "b3", "text": "How can that work? Look at how the question travels."},
+  {"id": "b4", "text": "It goes through routers. And a router keeps a list of routes: for this address, send it that way."},
+  {"id": "b5", "text": "Where does that list come from? Each location announces a route: you can reach this address through me."},
+  {"id": "b6", "text": "Routers pass the news to other routers. On the internet, they do it with a protocol called BGP."},
+  {"id": "b7", "text": "Here, three locations announce the same address. That's anycast.", "concept": true},
+
+  {"id": "c1", "text": "So who picks the location? Not the resolver. It only knows the address."},
+  {"id": "c2", "text": "The routers pick. Each one compares its routes, and uses the best."},
+  {"id": "c3", "text": "A resolver in New York asks. Its best route ends in New York."},
+  {"id": "c4", "text": "Now Paris asks the same address. On the map, London is closer."},
+  {"id": "c5", "text": "But the route to London crosses four networks. The route to Madrid crosses only two."},
+  {"id": "c6", "text": "Unless a network prefers another route, the shorter path wins. So Madrid answers Paris."},
+  {"id": "c7", "text": "The nearest location is the one with the best route, not the one with the fewest kilometres.", "concept": true},
+  {"id": "c8", "text": "And every location holds the same records. So the answer is the same everywhere."},
+
+  {"id": "d1", "text": "Now the server in Madrid fails."},
+  {"id": "d2", "text": "But its route is still announced. So Paris keeps sending questions there, and gets nothing back."},
+  {"id": "d3", "text": "The routers can't see that the server is dead. They only follow routes."},
+  {"id": "d4", "text": "So Madrid checks its own server. When the check fails, Madrid withdraws its route.", "concept": true},
+  {"id": "d5", "text": "The news goes from router to router. Paris drops that route, and uses the next best one: London."},
+  {"id": "d6", "text": "Same question, same address. Another location answers.", "concept": true},
+
+  {"id": "e1", "text": "Compare that with DNS failover. There, the record gets a new address, and old copies stay in caches until the TTL runs out."},
+  {"id": "e2", "text": "With anycast, the address never changes. No record is edited, so nobody waits for a TTL.", "concept": true},
+  {"id": "e3", "text": "It still isn't instant. Until the news arrives, a router keeps sending questions to Madrid."},
+
+  {"id": "f1", "text": "There's one more limit. While Madrid is down, Paris opens a TCP connection to London."},
+  {"id": "f2", "text": "A connection is many packets. And only London knows about this one."},
+  {"id": "f3", "text": "Then Madrid is repaired, and announces its route again. The route changes in the middle of the connection."},
+  {"id": "f4", "text": "The next packet lands in Madrid. Madrid doesn't know this connection, so it resets it. Paris has to connect again."},
+  {"id": "f5", "text": "Most DNS questions are one packet out, and one packet back. A route change rarely hits them."},
+  {"id": "f6", "text": "So the rule is: the route must stay stable for longer than the exchange takes.", "concept": true},
+
+  {"id": "g1", "text": "In one sentence:"},
+  {"id": "g2", "text": "many locations announce one address, routers pick the best route, and a location that fails must withdraw its own."}
+ ]
+}
