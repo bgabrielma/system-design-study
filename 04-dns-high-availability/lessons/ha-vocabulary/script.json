@@ -1,0 +1,40 @@
+{
+ "title": "HA vocabulary",
+ "sub": "Single points of failure, redundancy and nines",
+ "lang": "en",
+ "lines": [
+  {"id": "a1", "text": "A browser in New York sends an order to API dot shop dot example."},
+  {"id": "a2", "text": "That name points to one server, in London."},
+  {"id": "a3", "text": "Now that server loses power."},
+  {"id": "a4", "text": "The browser still gets the address. But nothing answers there. The whole shop is offline."},
+  {"id": "a5", "text": "One piece stopped, and everything stopped with it. That's a single point of failure.", "concept": true},
+
+  {"id": "b1", "text": "To find them, ask one question about each piece: if this one stops, does the shop stop?"},
+  {"id": "b2", "text": "The London server: yes. The name server, which holds the address: yes, if there's only one. New lookups would get no answer."},
+  {"id": "b3", "text": "That's why the DNS standard requires at least two.", "concept": true},
+
+  {"id": "c1", "text": "The fix is a second copy that can do the same job. That's redundancy."},
+  {"id": "c2", "text": "Here, it's a backup server in Frankfurt, running the same API."},
+  {"id": "c3", "text": "London loses power again. Frankfurt is still running. The shop still has a server that can do the job."},
+  {"id": "c4", "text": "Something still has to send it the orders. That's the next lesson."},
+  {"id": "c5", "text": "And the two must fail separately. Put both in the same room, and one power cut takes both.", "concept": true},
+
+  {"id": "d1", "text": "So how good is good enough? Engineers count nines."},
+  {"id": "d2", "text": "99 percent available is two nines. That still allows more than three and a half days offline, every year."},
+  {"id": "d3", "text": "Three nines allow almost nine hours. Four nines, about 53 minutes."},
+  {"id": "d4", "text": "Each extra nine cuts the downtime by ten.", "concept": true},
+  {"id": "d5", "text": "Now say London is up 99 percent of the time. So it's down one percent."},
+  {"id": "d6", "text": "Frankfurt is the same. The shop stops only when both are down at once: one percent of one percent."},
+  {"id": "d7", "text": "Two nines plus two nines: four nines. That's the best case. They fail separately, and the orders move at once.", "concept": true},
+
+  {"id": "e1", "text": "One last habit. The shop doesn't load, and someone says: DNS is down."},
+  {"id": "e2", "text": "Ask which piece. It could be the local cache, still holding an old address. Then only this machine has the problem."},
+  {"id": "e3", "text": "It could be the resolver. Then its users can't look up new names, for any site. Other people still reach the shop."},
+  {"id": "e4", "text": "It could be the name servers. Then new lookups fail for this shop."},
+  {"id": "e5", "text": "Or it's the web server. Then DNS did its job, and the machine behind the address is down."},
+  {"id": "e6", "text": "Four pieces, four different fixes. So name the piece.", "concept": true},
+
+  {"id": "f1", "text": "In one sentence:"},
+  {"id": "f2", "text": "find the piece with no copy, add one that fails separately, and count the nines."}
+ ]
+}

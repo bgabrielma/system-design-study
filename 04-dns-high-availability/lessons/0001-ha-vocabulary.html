@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: HA vocabulary</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="ha-vocabulary/video.html">Video</a></p>
+<h1>Practice: HA vocabulary</h1>
+<p>Nine questions, a new site and new numbers. Answer from memory, without going back to the video. The goal is to find the weak piece in any setup, and to say what its nines mean.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 9 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://docs.aws.amazon.com/whitepapers/latest/availability-and-beyond-improving-resilience/availability-with-redundancy.html">AWS, "Availability with redundancy"</a>. One page: why two copies help, and when adding more stops being worth it.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const SRE = 'https://sre.google/sre-book/availability-table/';
+const AWS = 'https://docs.aws.amazon.com/whitepapers/latest/availability-and-beyond-improving-resilience/availability-with-redundancy.html';
+const GCP = 'https://docs.cloud.google.com/architecture/framework/reliability/build-highly-available-systems';
+const RFC = 'https://www.rfc-editor.org/rfc/rfc1034.html';
+const SEC = 'https://www.rfc-editor.org/rfc/rfc2182.html';
+const TERMS = 'https://www.rfc-editor.org/rfc/rfc9499.html';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'HA vocabulary', [
+  {type: 'choice', topic: 'Finding the single point of failure (video 0:24)',
+   q: '<p><code>photos.example</code> has two name servers, two web servers and one database server. Every page needs the database. Which piece is the single point of failure?</p>',
+   opts: ['The database server', 'The two web servers', 'The two name servers'],
+   why: 'Ask one question about each piece: if this one stops, does the site stop? The database is the only piece with no copy.' + src(GCP, 'Google Cloud, "Build highly available systems"')},
+
+  {type: 'choice', topic: 'One name server (video 0:30)',
+   q: '<p>A small site has two web servers, but only one name server. That name server stops. What happens to a visitor who looks up the site for the first time?</p>',
+   opts: ['The lookup gets no answer', 'The second web server answers', 'The lookup takes a bit longer'],
+   why: 'With one name server, new lookups get no answer, and healthy web servers do not change that. The DNS standard requires at least two.' + src(RFC + '#section-4.1', 'RFC 1034 §4.1')},
+
+  {type: 'choice', topic: 'Copies that fail together (video 1:06)',
+   q: '<p>A team runs two copies of its API on two machines in the same building. The building loses power. What happens?</p>',
+   opts: ['Both copies stop at once', 'Only one of the two stops', 'The second copy takes over'],
+   why: 'Two copies help only if they fail separately. These two share one power supply, so the building is the single point of failure.' + src(SEC + '#section-3.1', 'RFC 2182 §3.1')},
+
+  {type: 'choice', topic: 'What a copy needs (video 0:53)',
+   q: '<p>The main server stops. The backup server, in another city, is running and can do the same job. No traffic reaches it. What is missing?</p>',
+   opts: ['Something that sends it the traffic', 'A third server in a different city', 'More nines on the backup server'],
+   why: 'Redundancy gives you a server that can do the job. Something still has to send it the traffic. That is lesson 2.' + src(AWS, 'AWS, "Availability with redundancy"')},
+
+  {type: 'fill', topic: 'Each nine cuts by ten (video 1:24)',
+   q: '<p>Over <strong>ten years</strong>, 99% available allows about <strong>876</strong> hours offline. How many hours do these two allow, over the same ten years?</p>',
+   fields: [{label: '99.9%', ok: '87.6', unit: 'hours'}, {label: '99.99%', ok: '8.76', unit: 'hours'}],
+   hint: 'Each extra nine cuts the downtime by the same factor.',
+   why: 'Each extra nine divides the downtime by ten: 876, then 87.6, then 8.76.' + src(SRE, 'Google SRE book, availability table')},
+
+  {type: 'choice', topic: 'Nines as downtime (video 1:17)',
+   q: '<p>A service was offline for <strong>4 hours</strong> in one year. Its target was four nines. Did it meet the target?</p>',
+   opts: ['No, four nines allow about 53 minutes', 'Yes, four nines allow almost nine hours', 'Yes, four nines allow three and a half days'],
+   why: 'Four nines allow about 53 minutes a year. Four hours fits inside three nines, which allow almost nine hours.' + src(SRE, 'Google SRE book, availability table')},
+
+  {type: 'fill', topic: 'Two copies, both down (video 1:40)',
+   q: '<p>Two servers fail separately. Each one is down <strong>10%</strong> of the time. The site stops only when both are down at once.</p>',
+   fields: [{label: 'Both down', ok: '1', unit: '% of the time'}, {label: 'Site up, at best', ok: '99', unit: '% of the time'}],
+   hint: 'It is 10 percent of 10 percent.',
+   why: '10% of 10% is 1%, so the site can be up 99% of the time. That is the best case: they fail separately, and the traffic moves at once.' + src(AWS, 'AWS, "Availability with redundancy"')},
+
+  {type: 'choice', topic: 'Naming the piece (video 1:57)',
+   q: '<p>Someone says "DNS is down". You check: the name still resolves to the right address, but no machine answers there. Which piece is down?</p>',
+   opts: ['The web server', 'The name servers', 'The local cache'],
+   why: 'DNS did its job: it gave the right address. The machine behind that address is the problem.' + src(TERMS + '#section-6', 'RFC 9499 §6')},
+
+  {type: 'recall', topic: 'Explaining high availability',
+   q: '<p>An interviewer points at a diagram with one server and asks: "How would you make this highly available, and how would you measure it?" Say it out loud, then write it in three or four sentences.</p>',
+   points: ['Find the single point of failure: the piece that stops everything when it stops.', 'Add redundancy: a second copy that can do the same job.', 'The copies must fail separately, for example in different places.', 'Something has to send the traffic to the copy that works.', 'Measure it in nines: each extra nine cuts the yearly downtime by ten.']},
+]);
+</script>
+</body>
+</html>

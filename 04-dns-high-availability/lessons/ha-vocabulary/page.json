@@ -1,0 +1,25 @@
+{
+ "resumo": "A site stops when a piece with no copy stops. Find that piece, add a copy that fails separately, and measure the result in nines. When something breaks, name the piece that is down.",
+ "chapters": [
+  {"at": "A browser", "label": "One server, no copy"},
+  {"at": "To find them", "label": "One question for each piece"},
+  {"at": "The fix is", "label": "Redundancy"},
+  {"at": "So how good", "label": "Counting nines"},
+  {"at": "One last habit", "label": "Which piece is down?"},
+  {"at": "In one sentence", "label": "In one sentence"}
+ ],
+ "concepts": [
+  {"at": "single point of failure", "term": "Single point of failure", "def": "A piece with no copy. If it stops, the whole system stops."},
+  {"at": "at least two", "term": "Two name servers", "def": "The DNS standard asks for at least two, so one can stop."},
+  {"at": "redundancy", "term": "Redundancy", "def": "A second copy that can do the same job."},
+  {"at": "fail separately", "term": "Separate failures", "def": "Copies that share a room share a power cut."},
+  {"at": "count nines", "term": "Nines", "def": "99.9% available is three nines. Each extra nine cuts the downtime by ten."},
+  {"at": "one percent of one", "term": "Two copies", "def": "Both down at once: 1% of 1%. At best, two servers at 99% give 99.99%."},
+  {"at": "Ask which piece", "term": "Name the piece", "def": "Local cache, resolver, name servers or web server."}
+ ],
+ "quiz": [
+  {"q": "A photo site has two web servers and one database server. Every page needs the database. What is the single point of failure?", "opts": ["The first web server", "The database server", "Both web servers"], "ok": 1, "why": "Ask of each piece: if this one stops, does the site stop? Only the database has no copy."},
+  {"q": "A service was offline for 5 hours in one year. Which target did it meet?", "opts": ["Three nines", "Four nines", "Neither one"], "ok": 0, "why": "Three nines allow almost nine hours a year. Four nines allow about 53 minutes."},
+  {"q": "No website opens by name on your office network. At home, the same sites work. Which piece is the first suspect?", "opts": ["The web servers", "The name servers", "The office resolver"], "ok": 2, "why": "When a resolver stops, its users cannot look up names for any site. Other people are not affected."}
+ ]
+}
