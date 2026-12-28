@@ -1,0 +1,25 @@
+{
+ "resumo": "A resolver gets the whole list of name servers in one reply, and may ask any of them. Put two DNS providers on that list, with the same records on both, and an answer still comes when one provider is down.",
+ "chapters": [
+  {"at": "A customer", "label": "Web server up, name servers down"},
+  {"at": "To fix that", "label": "A list, not a path"},
+  {"at": "But both", "label": "Many names, one provider"},
+  {"at": "The fix is", "label": "Two providers, same outage"},
+  {"at": "There is one", "label": "Same records on both"},
+  {"at": "Last, know", "label": "What it protects"}
+ ],
+ "concepts": [
+  {"at": "the whole list", "term": "Name server list", "def": "One reply from the .example server names every name server of the domain."},
+  {"at": "any one of", "term": "Any one can answer", "def": "Every server on the list holds the same records. The resolver asks one of them directly."},
+  {"at": "waits for a timeout", "term": "Timeout, then another", "def": "If a name server stays silent, the resolver waits, then asks another one on the list."},
+  {"at": "Count the companies", "term": "Count providers, not names", "def": "Four names with four endings can still be one company, and one single point of failure."},
+  {"at": "multi-DNS", "term": "Multi-DNS", "def": "Name servers from two DNS providers on the same list. Both answer every day."},
+  {"at": "must hold the same", "term": "Same records", "def": "If only one provider is updated, the answer depends on which server the resolver picked."},
+  {"at": "know what this protects", "term": "What it protects", "def": "The name servers. A dead web server needs health checks and failover."}
+ ],
+ "quiz": [
+  {"q": "A domain lists ns1.fast.com, ns2.fast.net and ns3.fast.org. All three belong to one company. That company has a full outage. What happens to a new lookup?", "opts": ["It works, because the endings differ", "It fails, because no server answers", "It works, after one or two timeouts"], "ok": 1, "why": "Three names, but one provider. Its outage takes all three name servers down together."},
+  {"q": "A domain lists two servers from provider X and two from provider Y. Provider X is down. The resolver asks a server at X first. What does it do next?", "opts": ["Wait for provider X to come back", "Ask X for the way to provider Y", "Time out, then ask another server"], "ok": 2, "why": "The list is not a path. After a timeout the resolver asks another server on the list, until one at Y answers."},
+  {"q": "You change a record at provider X and forget provider Y. What do customers see?", "opts": ["Some get the new address, some the old", "Everyone gets the new address at once", "Nobody gets any address until you fix it"], "ok": 0, "why": "Each provider answers from its own records, so the answer depends on which server the resolver picked."}
+ ]
+}

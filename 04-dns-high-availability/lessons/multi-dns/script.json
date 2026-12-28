@@ -1,0 +1,45 @@
+{
+ "title": "Multi-DNS",
+ "sub": "Two DNS providers, one list",
+ "lang": "en",
+ "lines": [
+  {"id": "a1", "text": "A customer in New York opens the shop. The browser needs the address of API dot shop dot example."},
+  {"id": "a2", "text": "The web server in London is healthy. Nothing is wrong with it."},
+  {"id": "a3", "text": "But the company that runs the shop's name servers has an outage. Call it provider A."},
+  {"id": "a4", "text": "The resolver asks for the address, and nobody answers. With no copy in a cache, the lookup fails."},
+  {"id": "a5", "text": "So the web server is up, the name servers are down, and the customer can't reach the shop.", "concept": true},
+
+  {"id": "b1", "text": "To fix that, look at how the resolver finds a name server."},
+  {"id": "b2", "text": "It asks a dot example server: who runs shop dot example?"},
+  {"id": "b3", "text": "One question. And one reply, with the whole list. Here, two name servers, both at provider A."},
+  {"id": "b4", "text": "That list is not a path. The resolver doesn't go through the first server to reach the second."},
+  {"id": "b5", "text": "It picks one, and asks it directly. Every server on the list holds the same records. So any one of them can give the answer.", "concept": true},
+  {"id": "b6", "text": "And if the one it picked stays silent? The resolver waits for a timeout. Then it asks another one."},
+  {"id": "b7", "text": "So one dead name server is not a problem.", "concept": true},
+
+  {"id": "c1", "text": "But both of these belong to provider A. Its outage takes them down together."},
+  {"id": "c2", "text": "Would more names help? Take a real one. Amazon Route 53 lists four name servers for your domain."},
+  {"id": "c3", "text": "One ends in dot com. The others end in dot net, dot org, and dot co dot UK."},
+  {"id": "c4", "text": "Four names, four endings. And still one provider."},
+  {"id": "c5", "text": "So don't count the names. Count the companies behind them. If the count is one, that company is a single point of failure.", "concept": true},
+
+  {"id": "d1", "text": "The fix is a second provider. That's multi-DNS."},
+  {"id": "d2", "text": "The shop puts the same records at provider B. Then it adds B's name servers to the list at dot example."},
+  {"id": "d3", "text": "Now one reply holds all four: two servers from A, and two from B."},
+  {"id": "d4", "text": "And B is not a spare. Both providers answer every day, because the resolver may pick any server on the list.", "concept": true},
+  {"id": "d5", "text": "Now repeat the outage. Provider A goes silent."},
+  {"id": "d6", "text": "The resolver asks the first server. Timeout. It asks the second. Timeout. It asks the third, at provider B. And B answers."},
+  {"id": "d7", "text": "The customer reaches the shop. The lookup was slower, but it worked. And nobody had to switch anything.", "concept": true},
+
+  {"id": "e1", "text": "There is one condition. Both providers must hold the same records."},
+  {"id": "e2", "text": "Say you move the web server to a new address, and you update only provider A."},
+  {"id": "e3", "text": "Ask A, and you get the new address. Ask B, and you get the old one."},
+  {"id": "e4", "text": "The same question has two answers. It depends on which server the resolver picked."},
+  {"id": "e5", "text": "So every change must reach both. For example, provider B can copy the records from provider A.", "concept": true},
+
+  {"id": "f1", "text": "Last, know what this protects: the name servers. Not the web server."},
+  {"id": "f2", "text": "If the web server in London dies, two providers alone just give out the same dead address. That needs health checks and failover.", "concept": true},
+  {"id": "f3", "text": "In one sentence:"},
+  {"id": "f4", "text": "one list, two providers, and the same records on both, so there is an answer even when one provider is down."}
+ ]
+}

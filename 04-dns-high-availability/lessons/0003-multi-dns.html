@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: Multi-DNS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="multi-dns/video.html">Video</a></p>
+<h1>Practice: Multi-DNS</h1>
+<p>Nine questions about another site, <code>tickets.example</code>. Answer from memory, without going back to the video. The goal is to explain why a second DNS provider helps, and what it does not fix.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 9 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://www.rfc-editor.org/rfc/rfc2182.html#section-3">RFC 2182 §3, "Secondary Servers"</a>. It is short: why a domain has several name servers, and where to put them.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const CONCEPTS = 'https://www.rfc-editor.org/rfc/rfc1034.html';
+const SECONDARY = 'https://www.rfc-editor.org/rfc/rfc2182.html';
+const MULTI = 'https://www.rfc-editor.org/rfc/rfc8901.html';
+const AWS = 'https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/SOA-NSrecords.html';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'Multi-DNS', [
+  {type: 'choice', topic: 'Which piece is down (video 0:25)',
+   q: '<p><code>tickets.example</code> uses one DNS provider. That provider has an outage. The web server works normally. A new visitor, with no copy in any cache, opens the site. What happens?</p>',
+   opts: ['The lookup fails, so the site is not reached', 'The site opens, because the web server is up', 'The site opens, but only after some timeouts'],
+   why: 'The web server is up, but the name servers are down. Without an address the browser cannot reach the server.' + src(CONCEPTS + '#section-5.3.3', 'RFC 1034 §5.3.3')},
+
+  {type: 'fill', topic: 'One reply, the whole list (video 0:42)',
+   q: '<p><code>tickets.example</code> has <strong>6</strong> name servers. The resolver knows none of them yet. How many questions must it send to a <code>.example</code> server to learn all their names?</p>',
+   fields: [{label: 'Questions', ok: '1'}],
+   hint: 'Think about what one reply holds.',
+   why: 'One reply holds the whole list, whether it has two names or six.' + src(CONCEPTS + '#section-4.3.2', 'RFC 1034 §4.3.2')},
+
+  {type: 'choice', topic: 'A list is not a path (video 0:49)',
+   q: '<p>The list for <code>tickets.example</code> is <code>ns1</code>, <code>ns2</code>, <code>ns3</code>. All three work. The resolver picks <code>ns3</code>. What happens?</p>',
+   opts: ['It asks ns3 directly, and gets the answer', 'It asks ns1 first, which sends it to ns3', 'It asks all three, and compares answers'],
+   why: 'The list is not a path. Every server on it holds the same records, so any one of them can give the full answer.' + src(SECONDARY + '#section-3', 'RFC 2182 §3')},
+
+  {type: 'choice', topic: 'A silent name server (video 1:04)',
+   q: '<p>The resolver asks <code>ns2</code>, and no reply comes. What does it do?</p>',
+   opts: ['Waits for a timeout, then asks another', 'Reports at once that the lookup failed', 'Asks .example to repair the server list'],
+   why: 'The resolver goes round the servers on the list, with a timeout between tries, until one responds.' + src(CONCEPTS + '#section-5.3.3', 'RFC 1034 §5.3.3')},
+
+  {type: 'fill', topic: 'Count providers, not names (video 1:35)',
+   q: '<p>A domain has these name servers:</p><p><code>ns1.north-dns.com</code><br><code>ns2.north-dns.net</code><br><code>ns3.north-dns.org</code><br><code>ns1.south-dns.com</code></p><p>The company North runs every <code>north-dns</code> server. The company South runs every <code>south-dns</code> server. How many DNS providers does the domain have? And how many of its name servers still answer if North is down?</p>',
+   fields: [{label: 'Providers', ok: '2'}, {label: 'Servers that answer', ok: '1'}],
+   hint: 'Ignore .com, .net and .org. Look at who runs each server.',
+   why: 'Four names and three endings, but two companies. North takes three servers down with it, and the one at South still answers. The ending says nothing about who runs a server.' + src(AWS, 'AWS shows one provider with four endings')},
+
+  {type: 'choice', topic: 'The second provider on a normal day (video 2:06)',
+   q: '<p><code>tickets.example</code> now lists two servers from North and two from South. Today both providers work. Who answers the lookups?</p>',
+   opts: ['Both, because any server may be picked', 'Only North, because it was added first', 'Only South, because it is the newest one'],
+   why: 'The second provider is not a spare. The resolver may pick any server on the list, so both answer every day.' + src(SECONDARY + '#section-3', 'RFC 2182 §3')},
+
+  {type: 'fill', topic: 'Timeouts during an outage (video 2:18)',
+   q: '<p>The list has two servers from North, then two from South. North is down. A resolver waits <strong>2</strong> seconds for each silent server, and asks the servers in list order. How many seconds does it wait before it asks a server that answers?</p>',
+   fields: [{label: 'Waiting time', ok: '4', unit: 's'}],
+   hint: 'How many silent servers does it ask first?',
+   why: 'Two silent servers, 2 seconds each: 4 seconds. The lookup is slower, but it works. Real resolvers choose their own timeouts and order.' + src(CONCEPTS + '#section-5.3.3', 'RFC 1034 §5.3.3')},
+
+  {type: 'choice', topic: 'One provider was not updated (video 2:45)',
+   q: '<p>Both providers work. Yesterday you moved the web server and changed its address at North only. No cache has a copy any more. Some visitors reach the old address, others the new one. What is the fix?</p>',
+   opts: ['Put the new address at South as well', 'Add two more name servers from North', 'Ask the visitors to change their resolver'],
+   why: 'Each provider answers from its own records. Every change must reach both, for example by letting South copy the records from North.' + src(MULTI + '#section-2', 'RFC 8901 §2')},
+
+  {type: 'recall', topic: 'Explaining multi-DNS',
+   q: '<p>An interviewer asks: "We have four name servers. Why would we pay for a second DNS provider?" Say it out loud, then write it in four or five sentences.</p>',
+   points: ['Four name servers can all belong to one provider. Then one outage takes all of them down.', 'The resolver gets the whole list in one reply, and can ask any server on it.', 'With two providers on the list, a silent server costs a timeout, and then the other provider answers.', 'Both providers must hold the same records, so every change must reach both.', 'It protects the name servers, not the web server. A dead web server needs health checks and failover.']},
+]);
+</script>
+</body>
+</html>
