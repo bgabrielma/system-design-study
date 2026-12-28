@@ -1,0 +1,31 @@
+{
+ "resumo": "First find what is full. Then make that piece bigger, or add more of it. API servers scale out behind a load balancer, with one spare. A database is harder to copy, so it often scales up first.",
+ "chapters": [
+  {"at": "Ana is on", "label": "5,000 in, 2,000 completed"},
+  {"at": "Before you add", "label": "Find the bottleneck"},
+  {"at": "You can give it", "label": "Scale up, and its three limits"},
+  {"at": "The second way", "label": "Scale out, behind a load balancer"},
+  {"at": "So how many servers", "label": "How many servers, and the price"},
+  {"at": "Two pieces still", "label": "What still exists only once"},
+  {"at": "Then why not", "label": "Why a database is harder to copy"},
+  {"at": "In an interview,", "label": "In an interview"}
+ ],
+ "concepts": [
+  {"at": "Throughput is how", "term": "Throughput", "def": "How many requests a system completes per second."},
+  {"at": "Latency is the", "term": "Latency", "def": "The time one request takes. It grows when requests wait in a queue."},
+  {"at": "That's the bottleneck.", "term": "Bottleneck", "def": "The piece that fills up first and limits everything else."},
+  {"at": "That's vertical scaling,", "term": "Vertical scaling (up)", "def": "A bigger machine. Simple, but it has a ceiling, a stop to resize, and one point of failure."},
+  {"at": "That's horizontal scaling,", "term": "Horizontal scaling (out)", "def": "More machines, behind a load balancer."},
+  {"at": "round robin: each", "term": "Round robin", "def": "Each server in turn. Good when all requests cost about the same."},
+  {"at": "least connections: pick", "term": "Least connections", "def": "The server with the fewest active connections. Good when some requests take much longer."},
+  {"at": "health checks. It", "term": "Health check", "def": "A small request to each server, again and again. A server that fails gets no new requests."},
+  {"at": "N plus one. N", "term": "N + 1", "def": "The servers that carry the peak, plus one spare."},
+  {"at": "stateless. That means", "term": "Stateless", "def": "The server keeps nothing that the next request needs, so it is easy to copy."},
+  {"at": "stateful. It holds", "term": "Stateful", "def": "It holds the data. With two copies, every write has to reach both."}
+ ],
+ "quiz": [
+  {"q": "A video site moves its Node application to a machine with three times the CPU cores. It still runs one process, and it completes no more requests than before. What should the team do first?", "opts": ["Move to an even bigger machine", "Start more processes on this machine", "Add memory to this machine"], "ok": 1, "why": "One Node process runs your JavaScript on one main thread. The new cores have nothing to do until there are more processes."},
+  {"q": "A company tool runs on one server, and its memory is full. Twenty people use it, one machine is enough for them, and it can stop for ten minutes at night. What is the simplest fix?", "opts": ["Three servers behind a load balancer", "A second database for the tool", "A bigger machine, with more memory"], "ok": 2, "why": "Scale up while one machine is enough. The short stop is no problem at night, and there are no new pieces to run."},
+  {"q": "A food site can buy the same total capacity in two ways: 2 giant servers, or 10 smaller ones. Why are the 10 safer?", "opts": ["Losing one server costs a tenth of the capacity, not half", "Ten servers don't need a load balancer in front of them", "Each request takes less time on a smaller server"], "ok": 0, "why": "With two giants, one failure takes half of the capacity. Both setups need a load balancer, and a smaller server doesn't make one request faster."}
+ ]
+}

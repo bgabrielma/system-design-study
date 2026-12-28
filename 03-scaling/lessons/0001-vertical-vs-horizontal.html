@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: Vertical vs horizontal scaling</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="vertical-vs-horizontal/video.html">Video</a></p>
+<h1>Practice: Vertical vs horizontal scaling</h1>
+<p>Ten questions about another case: a food delivery site. Its busiest time is Friday evening. Each question describes its own setup of the site. Answer from memory, without going back to the video.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 10 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://learn.microsoft.com/en-us/azure/architecture/guide/design-principles/scale-out">Azure Architecture Center, "Design to scale out"</a>. Read "Recommendations": why any server must be able to take any request, and why you find the bottleneck first.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const AZOUT = 'https://learn.microsoft.com/en-us/azure/architecture/guide/design-principles/scale-out';
+const USE = 'https://www.brendangregg.com/usemethod.html';
+const CASC = 'https://sre.google/sre-book/addressing-cascading-failures/';
+const RESIZE = 'https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/change-instance-type-of-ebs-backed-instance.html';
+const ALG = 'https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html';
+const HC = 'https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html';
+const SRE = 'https://sre.google/sre-book/service-best-practices/';
+const ELB = 'https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html';
+const PGHA = 'https://www.postgresql.org/docs/current/high-availability.html';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'Vertical vs horizontal scaling', [
+  {type: 'choice', topic: 'Find the bottleneck first (video 0:53)',
+   q: '<p>The site runs on one server, and it is slow on Friday evening. You look at the server: CPU 35%, memory 40%, network 20%, and the disk is busy 100% of the time. Which change helps?</p>',
+   opts: ['A machine with a faster disk', 'A machine with more CPU cores', 'A machine with more memory'],
+   why: 'The disk is the bottleneck. More of something that still has room does not help.' + src(USE, 'Gregg, "The USE Method"')},
+
+  {type: 'choice', topic: 'Throughput or latency (video 0:40)',
+   q: '<p>At seven, the server is full: it completes 500 requests per second. At eight, more requests arrive. It still completes 500 per second, but each order now takes four seconds. At seven it took 200 milliseconds. What has changed since seven?</p>',
+   opts: ['Latency went up, throughput stayed the same', 'Throughput went down, latency stayed the same', 'Latency went up, and throughput went down'],
+   why: 'It completes the same number per second, so the throughput is the same. The extra requests wait in a queue, and that wait is the higher latency.' + src(CASC, 'Google SRE book, ch. 22')},
+
+  {type: 'choice', topic: 'The resize (video 2:05)',
+   q: '<p>The whole site runs on one virtual machine at Amazon. On Friday at seven, somebody decides to change this machine to a bigger size. What happens to the site?</p>',
+   opts: ['It is offline until the machine has started again', 'It stays online, but slower, until the change is done', 'It stays online, because the new size is added live'],
+   why: 'At Amazon, the machine must stop before its size can change, and there is no second server to take the traffic.' + src(RESIZE, 'AWS, "Change the instance type"')},
+
+  {type: 'choice', topic: 'Round robin or least connections (video 2:56)',
+   q: '<p>Three equal servers are behind a load balancer. Most requests take 50 milliseconds. But restaurants also download sales reports, and one report takes 20 seconds. Sometimes one server has many reports and the others are almost idle. Which method fits better, and why?</p>',
+   opts: ['Least connections, because it sees which server is still busy', 'Round robin, because each server gets the same number of requests', 'Round robin, because it skips a server that has slow requests'],
+   why: 'Round robin gives each server its turn, busy or not. With least connections, the server with the reports has more active connections, so new requests go to the others.' + src(ALG, 'AWS, "Edit target group attributes"')},
+
+  {type: 'choice', topic: 'A server dies (video 3:21)',
+   q: '<p>Three servers are behind a load balancer with health checks. The servers have plenty of room. One of them loses power. What do the customers see?</p>',
+   opts: ['Some errors at first, then normal service from the other two', 'No errors at all, because the health check prevents them', 'Errors on a third of all requests, until the server is repaired'],
+   why: 'A health check only notices the failure after it happens. Until then, some requests go to the dead server. After that, the load balancer leaves it out.' + src(HC, 'AWS, "Health checks for target groups"')},
+
+  {type: 'fill', topic: 'N plus one (video 3:56)',
+   q: '<p>On Friday evening, <strong>1,800</strong> requests arrive per second. One API server handles <strong>500</strong> per second. How many API servers do you need, with N plus one?</p>',
+   fields: [{label: 'API servers', ok: '5'}],
+   hint: 'First find N, the servers that carry the peak when all of them work.',
+   why: '1,800 divided by 500 is 3.6, so N is 4. Plus one is 5. If one dies, the other four still handle 2,000 per second.' + src(SRE, 'Google SRE book, "Service best practices"')},
+
+  {type: 'choice', topic: 'What still exists only once (video 4:40)',
+   q: '<p>The site has six API servers, one load balancer, and a database with a standby. Which single failure takes the whole site down until somebody repairs it?</p>',
+   opts: ['The load balancer dies', 'One of the API servers dies', 'The main database machine dies'],
+   why: 'Without the load balancer, six healthy servers get no traffic. Another API server can take over, and so can the standby. So the load balancer needs a second one too.' + src(ELB, 'AWS, "How Elastic Load Balancing works"')},
+
+  {type: 'choice', topic: 'Why one more server did not help (video 5:06)',
+   q: '<p>The site is slow. The API servers use 25% of their CPU, and the database is at 100%. The team adds two API servers. What is the most likely result?</p>',
+   opts: ['Nothing improves, and the database gets more connections', 'Requests get faster, because each API server has less to do', 'The database gets less work, because more servers share it'],
+   why: 'The API servers were only waiting for the database. New ones wait too, and they open more connections to it. Work on the piece that is full.' + src(AZOUT, 'Azure, "Design to scale out"')},
+
+  {type: 'choice', topic: 'Why a database is harder to copy (video 5:41)',
+   q: '<p>The team wants two copies of the database, and both should accept writes. A kitchen marks the soup as sold out on copy 1. What is the main problem?</p>',
+   opts: ['Copy 2 still sells the soup until the write reaches it', 'Copy 1 has to stop until the kitchen changes it back', 'A load balancer can\'t send requests to a database'],
+   why: 'A database is stateful, so every write has to reach every copy. A stateless API server has nothing to copy. That is why it is so easy to add one.' + src(PGHA, 'PostgreSQL docs, "High Availability, Load Balancing, and Replication"')},
+
+  {type: 'recall', topic: 'Scale up or scale out',
+   q: '<p>An interviewer asks: "The food site must handle ten times more orders on Friday evening. How do you scale it?" Say it out loud, then write it. Say what you check first, what you choose for the API servers and for the database, and what each choice costs.</p>',
+   points: ['First find the bottleneck: CPU, memory, disk, network, or a limit such as database connections.', 'Estimate the peak in requests per second, and find what one server can do with a load test.', 'API servers: scale out. They must be stateless, so that any server can take any request.', 'N plus one: the servers that carry the peak, plus a spare.', 'The load balancer has health checks, and it needs a second one too.', 'The cost: more pieces to run. The throughput grows, but one request alone does not get faster.', 'Database: scale up first, because every write must reach every copy. The cost: a largest machine, a stop to resize, and a single point of failure without a standby.', 'Then measure again: the bottleneck has moved to another piece.']},
+]);
+</script>
+</body>
+</html>

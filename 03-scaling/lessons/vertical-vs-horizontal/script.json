@@ -1,0 +1,63 @@
+{
+ "title": "Vertical vs horizontal scaling",
+ "sub": "A bigger machine, or more machines",
+ "lang": "en",
+ "lines": [
+  {"id": "a1", "text": "Ana is on the website of a ticket shop. The shop runs on one API server, and one Postgress database."},
+  {"id": "a2", "text": "On a normal day, 100 requests arrive every second. Today a big concert goes on sale, and it's 5,000."},
+  {"id": "a3", "text": "Throughput is how many requests a system completes per second."},
+  {"id": "a4", "text": "Say this server can complete 2,000. That's an example number. You find the real one with a load test: send more and more traffic, and see where it stops keeping up."},
+  {"id": "a5", "text": "So 5,000 arrive, and 2,000 complete. The rest wait in a queue, or fail."},
+  {"id": "a6", "text": "Latency is the time one request takes. A request that took 100 milliseconds yesterday can now wait for seconds in that queue.", "concept": true},
+
+  {"id": "b1", "text": "Before you add anything, find out what is full."},
+  {"id": "b2", "text": "A server has CPU, memory, disk, and network. One of them fills up first, and limits everything else. That's the bottleneck."},
+  {"id": "b3", "text": "It can also be a limit in the software, like the number of connections the database accepts."},
+  {"id": "b4", "text": "Here, the API server's CPU is at 100 percent, and the database still has room. So the API server is the bottleneck.", "concept": true},
+
+  {"id": "c1", "text": "You can give it more capacity in two ways. The first is a bigger machine. That's vertical scaling, or scaling up."},
+  {"id": "c2", "text": "With three times the CPU cores, you get up to 6,000 requests per second. But only if the application can use all those cores."},
+  {"id": "c3", "text": "Node, for example, runs your JavaScript on one main thread. So you'd have to start more processes."},
+  {"id": "c4", "text": "The good part is that it's simple. Still one server, and no new pieces."},
+  {"id": "c5", "text": "But it has three limits. First, there is a largest machine. On Amazon's list of memory optimized machines, the biggest has about 1,000 CPU cores. That's high, but it's a ceiling."},
+  {"id": "c6", "text": "Second, the resize. At Amazon, a virtual machine has to stop before you can change its size. That can take a few minutes, and the shop is offline."},
+  {"id": "c7", "text": "Third, it's still one machine. If it dies, the shop dies with it. That's a single point of failure.", "concept": true},
+
+  {"id": "d1", "text": "The second way is more machines of the same size. That's horizontal scaling, or scaling out."},
+  {"id": "d2", "text": "Now three servers, A, B, and C, handle up to 6,000 requests per second together."},
+  {"id": "d3", "text": "But something has to choose a server for each request. That's the load balancer. It has one address, and it passes each request to one of the servers."},
+  {"id": "d4", "text": "How does it choose? A common way is round robin: each server in turn. First A, then B, then C, then A again."},
+  {"id": "d5", "text": "That's fine when all requests cost about the same. But if B is busy with slow reports, it still gets its turn."},
+  {"id": "d6", "text": "Another way is least connections: pick the server with the fewest active connections. Use it when some requests take much longer than others."},
+  {"id": "d7", "text": "The load balancer also runs health checks. It sends a small request to each server, again and again."},
+  {"id": "d8", "text": "Now B dies. Until the checks notice, some requests fail. After that, new requests go only to A and C, and the shop is still open.", "concept": true},
+  {"id": "d9", "text": "Know what you gained. The shop handles more requests at once, so the queue is gone. But one request still takes its 100 milliseconds."},
+
+  {"id": "e1", "text": "So how many servers do you need? 5,000 divided by 2,000 is 2.5. So, three."},
+  {"id": "e2", "text": "But when B is down, two servers are left. That's 4,000 per second, and 5,000 arrive."},
+  {"id": "e3", "text": "So add a spare. This is called N plus one. N is the number of servers that can carry the peak. Here that's three, plus one. So the sale needs server D, a fourth one."},
+  {"id": "e4", "text": "Now, with one down, three still handle 6,000. The sale goes on.", "concept": true},
+  {"id": "e5", "text": "What about the price? In Amazon's general purpose families, for example, double the size costs double. So per core, big and small cost the same."},
+  {"id": "e6", "text": "The difference is the spare. One big machine needs a second big machine: two times 6,000. You pay for 12,000 requests per second. With small ones, it's four times 2,000. You pay for 8,000.", "concept": true},
+
+  {"id": "f1", "text": "Two pieces still exist only once. The first is the load balancer. If it dies, four healthy servers get no traffic."},
+  {"id": "f2", "text": "So you need at least two. Some cloud providers do this for you. At Amazon, one application load balancer runs in at least two separate locations."},
+  {"id": "f3", "text": "The second is the database. All four API servers use the same one."},
+  {"id": "f4", "text": "Say the database is now at 100 percent CPU. The API servers just wait for it. Add a fifth, and the shop doesn't sell one more ticket per second. It only opens more connections to a database that is already full."},
+  {"id": "f5", "text": "So scaling one piece moves the bottleneck to another. Measure again after every step.", "concept": true},
+
+  {"id": "g1", "text": "Then why not add a second database, in the same way?"},
+  {"id": "g2", "text": "An API server is easy to copy when it's stateless. That means it keeps nothing that the next request needs."},
+  {"id": "g3", "text": "A database is stateful. It holds the data. Say there are two copies, and both show one ticket left. Ana buys it on the first copy. Ben asks the second, and it still says one."},
+  {"id": "g4", "text": "So every write has to reach every copy, and that's hard to do well. That's why a bigger machine is usually the simpler first step for a database.", "concept": true},
+
+  {"id": "h1", "text": "In an interview, start with the bottleneck. Then estimate the peak, and what one server can do."},
+  {"id": "h2", "text": "For API servers, say: scale out. Stateless servers, N plus one, behind a load balancer that has a spare too. The cost is more pieces to run."},
+  {"id": "h3", "text": "For the database, say: scale up first. The cost is a ceiling, and a single point of failure until you add a standby: a second copy that can take over."},
+  {"id": "h4", "text": "You can also combine them: several servers, each one bigger. But don't go down to two giants. If you lose one of two, half your capacity is gone. If you lose one of ten, it's a tenth.", "concept": true},
+
+  {"id": "i1", "text": "In one sentence:"},
+  {"id": "i2", "text": "scale up while one machine is enough, scale out to grow further and to survive a failure, and then look for the next bottleneck."},
+  {"id": "i3", "text": "But several servers break something else. Ana logs in on server A, but her next request goes to server B, and B doesn't know her. That's the next lesson."}
+ ]
+}
