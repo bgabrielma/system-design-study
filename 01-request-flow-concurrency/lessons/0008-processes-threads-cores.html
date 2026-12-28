@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Processes, threads and cores</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="worker-threads/video.html">Next: worker threads video</a></p>
+<h1>Processes, threads and cores</h1>
+<p>Who runs your code, and what "at the same time" really means. Read it before the worker threads video.</p>
+<div class="fig"><svg viewBox="0 0 680 318" role="img" aria-label="Two processes with their threads. The operating system gives each thread to a core."><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#5a6b7e"/></marker></defs><rect x="0" y="0" width="420" height="118" rx="4" fill="#fff" stroke="#cbd3db"/><text x="14" y="24" text-anchor="start" font-size="14" font-weight="600" fill="#1b2632">Process: node server.mjs</text><text x="14" y="43" text-anchor="start" font-size="13" font-weight="400" fill="#5a6b7e">its own memory</text><rect x="16" y="58" width="186" height="44" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="109.0" y="85.0" text-anchor="middle" font-size="14" font-weight="600" fill="#3767a8">main thread</text><rect x="218" y="58" width="186" height="44" rx="4" fill="#23744a" fill-opacity=".12" stroke="#23744a"/><text x="311.0" y="85.0" text-anchor="middle" font-size="14" font-weight="600" fill="#23744a">worker thread</text><rect x="440" y="0" width="240" height="118" rx="4" fill="#fff" stroke="#cbd3db"/><text x="454" y="24" text-anchor="start" font-size="14" font-weight="600" fill="#1b2632">Process: ffmpeg</text><text x="454" y="43" text-anchor="start" font-size="13" font-weight="400" fill="#5a6b7e">its own memory</text><rect x="456" y="58" width="208" height="44" rx="4" fill="#5a4bd1" fill-opacity=".12" stroke="#5a4bd1"/><text x="560.0" y="85.0" text-anchor="middle" font-size="14" font-weight="600" fill="#5a4bd1">main thread</text><line x1="109" y1="104" x2="109" y2="148" stroke="#5a6b7e" stroke-width="1.5" marker-end="url(#a)"/><line x1="311" y1="104" x2="311" y2="148" stroke="#5a6b7e" stroke-width="1.5" marker-end="url(#a)"/><line x1="560" y1="104" x2="560" y2="148" stroke="#5a6b7e" stroke-width="1.5" marker-end="url(#a)"/><rect x="0" y="152" width="680" height="48" rx="4" fill="#f5f7f9" stroke="#cbd3db"/><text x="340.0" y="181.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1b2632">Operating system: chooses which thread runs on which core</text><line x1="170" y1="202" x2="170" y2="246" stroke="#5a6b7e" stroke-width="1.5" marker-end="url(#a)"/><line x1="510" y1="202" x2="510" y2="246" stroke="#5a6b7e" stroke-width="1.5" marker-end="url(#a)"/><rect x="60" y="250" width="220" height="52" rx="4" fill="#f5f7f9" stroke="#cbd3db"/><text x="170.0" y="272.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1b2632">Core 1</text><text x="170.0" y="290.0" text-anchor="middle" font-size="13" fill="#5a6b7e">runs one thread at a time</text><rect x="400" y="250" width="220" height="52" rx="4" fill="#f5f7f9" stroke="#cbd3db"/><text x="510.0" y="272.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1b2632">Core 2</text><text x="510.0" y="290.0" text-anchor="middle" font-size="13" fill="#5a6b7e">runs one thread at a time</text></svg></div>
+<h2>1. You start your server</h2>
+<p>You run <code>node server.mjs</code>. The operating system loads the program into memory and starts it. That running program is a <strong>process</strong>. <span class="cite">(<a href="https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-intro.pdf">OSTEP 4</a>)</span></p>
+<p>Inside the process, a <strong>thread</strong> runs your code, one instruction after another. Every process has at least one: the <strong>main thread</strong>.</p>
+<p>The thread needs hardware to run on. That is a <strong>core</strong>, the part of the processor that executes instructions. A core repeats three steps: read the next instruction, execute it, move on to the one after. It keeps two things for the thread it runs:</p>
+<ul>
+<li><strong>The position</strong> in the code: which instruction is next.</li>
+<li><strong>The registers</strong>: a few small values it is working with right now.</li>
+</ul>
+
+<h2>2. What breaks</h2>
+<p>Your API gets <code>GET /report</code>, which computes for 2 seconds. Right after, <code>GET /orders/42</code> arrives.</p>
+<p>The machine has 8 cores, but your JavaScript runs on one thread. The order waits for the report, while other cores may have nothing to do.</p>
+
+<h2>3. Why it breaks</h2>
+<div class="key"><p><strong>A core runs one thread at a time, and a thread runs on one core at a time.</strong> With only one thread for your JavaScript, extra cores do not help it.</p></div>
+<p>So you need more threads. Then there are two cases: more threads than free cores, or enough cores for all of them.</p>
+
+<h2>4. Concurrency and parallelism</h2>
+<p>Thread A and thread B both have work to do.</p>
+<div class="fig"><svg viewBox="0 0 680 256" role="img" aria-label="One core: threads A and B take turns. Two cores: A and B run at the same instant."><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#5a6b7e"/></marker></defs><text x="0" y="18" text-anchor="start" font-size="14" font-weight="600" fill="#1b2632">Concurrent: 1 core, the threads take turns</text><text x="0" y="58" text-anchor="start" font-size="14" font-weight="400" fill="#263444">Core 1</text><rect x="94" y="34" width="72" height="38" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="130.0" y="58.0" text-anchor="middle" font-size="14" font-weight="600" fill="#3767a8">A</text><rect x="174" y="34" width="72" height="38" rx="4" fill="#23744a" fill-opacity=".12" stroke="#23744a"/><text x="210.0" y="58.0" text-anchor="middle" font-size="14" font-weight="600" fill="#23744a">B</text><rect x="254" y="34" width="72" height="38" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="290.0" y="58.0" text-anchor="middle" font-size="14" font-weight="600" fill="#3767a8">A</text><rect x="334" y="34" width="72" height="38" rx="4" fill="#23744a" fill-opacity=".12" stroke="#23744a"/><text x="370.0" y="58.0" text-anchor="middle" font-size="14" font-weight="600" fill="#23744a">B</text><rect x="414" y="34" width="72" height="38" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="450.0" y="58.0" text-anchor="middle" font-size="14" font-weight="600" fill="#3767a8">A</text><rect x="494" y="34" width="72" height="38" rx="4" fill="#23744a" fill-opacity=".12" stroke="#23744a"/><text x="530.0" y="58.0" text-anchor="middle" font-size="14" font-weight="600" fill="#23744a">B</text><text x="580" y="58" text-anchor="start" font-size="13" font-weight="400" fill="#5a6b7e">done later</text><text x="0" y="122" text-anchor="start" font-size="14" font-weight="600" fill="#1b2632">Parallel: 2 cores, both run at the same instant</text><text x="0" y="162" text-anchor="start" font-size="14" font-weight="400" fill="#263444">Core 1</text><rect x="94" y="138" width="232" height="38" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="210.0" y="162.0" text-anchor="middle" font-size="14" font-weight="600" fill="#3767a8">A</text><text x="0" y="210" text-anchor="start" font-size="14" font-weight="400" fill="#263444">Core 2</text><rect x="94" y="186" width="232" height="38" rx="4" fill="#23744a" fill-opacity=".12" stroke="#23744a"/><text x="210.0" y="210.0" text-anchor="middle" font-size="14" font-weight="600" fill="#23744a">B</text><text x="340" y="186" text-anchor="start" font-size="13" font-weight="400" fill="#5a6b7e">done sooner</text><line x1="94" y1="240" x2="566" y2="240" stroke="#5a6b7e" stroke-width="1.5" marker-end="url(#a)"/><text x="576" y="245" text-anchor="start" font-size="13" font-weight="400" fill="#5a6b7e">time</text></svg></div>
+<ul>
+<li><strong>Concurrency:</strong> both are <em>in progress</em> during the same period. One core is enough.</li>
+<li><strong>Parallelism:</strong> both run <em>at the same instant</em>. This needs at least two cores.</li>
+</ul>
+<p>One thread can be concurrent too. Node's main thread has many requests in progress: while one waits for the database, it runs another. That is the event loop. It stays on the same thread.</p>
+
+<h3>Which one helps which work?</h3>
+<table>
+<tr><th></th><th>I/O-bound</th><th>CPU-bound</th></tr>
+<tr><td>Where the time goes</td><td>Waiting, for a database, a file or another API</td><td>Computing, on a core</td></tr>
+<tr><td>Example</td><td><code>GET /orders/42</code>: 40 ms, almost all of it waiting for the database</td><td><code>GET /report</code>: 2 seconds of calculation</td></tr>
+<tr><td>What helps</td><td><strong>Concurrency</strong></td><td><strong>Parallelism</strong></td></tr>
+<tr><td>Why</td><td>While one order waits, the thread is free to start others. One thread is enough for many orders</td><td>There is no waiting time to use. Two reports on one core take 4 seconds in total. On two cores, both are done after 2 seconds</td></tr>
+<tr><td>In Node</td><td>The event loop, with <code>await</code></td><td>Worker threads</td></tr>
+</table>
+<p>It is a guide for one kind of work, not a strict rule. An I/O-bound API with too much traffic for one thread also needs parallelism: more processes. (<a class="cite" href="https://nodejs.org/api/worker_threads.html">Node.js</a>)</p>
+
+<h2>5. How one core takes turns: context switching</h2>
+<div class="fig"><svg viewBox="0 0 680 96" role="img" aria-label="A runs, the core saves A and loads B, B runs, the core saves B and loads A, A continues."><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#5a6b7e"/></marker></defs><text x="0" y="45" text-anchor="start" font-size="14" font-weight="400" fill="#263444">Core 1</text><rect x="60" y="20" width="120" height="42" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="120.0" y="46.0" text-anchor="middle" font-size="14" font-weight="600" fill="#3767a8">A runs</text><rect x="184" y="20" width="124" height="42" rx="4" fill="#f5f7f9" stroke="#cbd3db"/><text x="246.0" y="46.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2632">save A, load B</text><rect x="312" y="20" width="120" height="42" rx="4" fill="#23744a" fill-opacity=".12" stroke="#23744a"/><text x="372.0" y="46.0" text-anchor="middle" font-size="14" font-weight="600" fill="#23744a">B runs</text><rect x="436" y="20" width="124" height="42" rx="4" fill="#f5f7f9" stroke="#cbd3db"/><text x="498.0" y="46.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2632">save B, load A</text><rect x="564" y="20" width="116" height="42" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="622.0" y="46.0" text-anchor="middle" font-size="14" font-weight="600" fill="#3767a8">A continues</text><text x="246" y="84" text-anchor="middle" font-size="13" font-weight="400" fill="#5a6b7e">context switch</text><text x="498" y="84" text-anchor="middle" font-size="13" font-weight="400" fill="#5a6b7e">context switch</text></svg></div>
+<ol>
+<li>The operating system stops thread A.</li>
+<li>It saves A's position and registers in memory.</li>
+<li>It loads the position and registers of thread B, and B runs.</li>
+<li>Later it does the same in the other direction. A continues exactly where it stopped.</li>
+</ol>
+<p>This is a <strong>context switch</strong>. Each one takes a little time, and during that time neither thread makes progress. <span class="cite">(<a href="https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-mechanisms.pdf">OSTEP 6</a>)</span></p>
+<p>B can be in the same process as A, or in another one. In the same process, the memory stays the same. In another process, the core has to change to that process's memory too, so the switch costs more. <span class="cite">(<a href="https://pages.cs.wisc.edu/~remzi/OSTEP/threads-intro.pdf">OSTEP 26</a>)</span></p>
+
+<h2>6. Process or thread: the memory is the difference</h2>
+<table>
+<tr><th></th><th>Process</th><th>Thread</th></tr>
+<tr><td>What it is</td><td>A running program</td><td>What runs the code inside a process</td></tr>
+<tr><td>Memory</td><td>Its own. Others cannot read it</td><td>The memory of its process, shared with the other threads</td></tr>
+<tr><td>In Node</td><td><code>cluster</code>, <code>child_process</code></td><td><code>worker_threads</code></td></tr>
+</table>
+<p>Both can run in parallel. In Node, a worker thread does not see your variables, so you send it messages. But it can share memory with a <code>SharedArrayBuffer</code>. Two processes cannot do that in Node. <span class="cite">(<a href="https://nodejs.org/api/worker_threads.html">Node.js</a>)</span></p>
+
+<h2>7. How Node uses them: worker or cluster</h2>
+<div class="fig"><svg viewBox="0 0 680 250" role="img" aria-label="Worker: one process with two threads. Cluster: three processes, each a full copy of the server."><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#5a6b7e"/></marker></defs><text x="0" y="16" text-anchor="start" font-size="14" font-weight="600" fill="#1b2632">Worker: one more thread</text><rect x="0" y="30" width="310" height="206" rx="4" fill="#fff" stroke="#cbd3db"/><text x="14" y="54" text-anchor="start" font-size="14" font-weight="600" fill="#1b2632">Process: server.mjs</text><text x="14" y="73" text-anchor="start" font-size="13" font-weight="400" fill="#5a6b7e">one memory</text><rect x="16" y="90" width="278" height="52" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="155.0" y="112.0" text-anchor="middle" font-size="14" font-weight="600" fill="#3767a8">main thread</text><text x="155.0" y="130.0" text-anchor="middle" font-size="13" fill="#5a6b7e">orders</text><rect x="16" y="160" width="278" height="52" rx="4" fill="#23744a" fill-opacity=".12" stroke="#23744a"/><text x="155.0" y="182.0" text-anchor="middle" font-size="14" font-weight="600" fill="#23744a">worker thread</text><text x="155.0" y="200.0" text-anchor="middle" font-size="13" fill="#5a6b7e">the report</text><text x="350" y="16" text-anchor="start" font-size="14" font-weight="600" fill="#1b2632">Cluster: more processes</text><rect x="350" y="30" width="330" height="60" rx="4" fill="#fff" stroke="#cbd3db"/><text x="364" y="54" text-anchor="start" font-size="14" font-weight="600" fill="#1b2632">Process 1: server.mjs</text><rect x="530" y="40" width="138" height="40" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="599.0" y="65.0" text-anchor="middle" font-size="13" font-weight="600" fill="#3767a8">main thread</text><text x="364" y="75" text-anchor="start" font-size="13" font-weight="400" fill="#5a6b7e">own memory</text><rect x="350" y="100" width="330" height="60" rx="4" fill="#fff" stroke="#cbd3db"/><text x="364" y="124" text-anchor="start" font-size="14" font-weight="600" fill="#1b2632">Process 2: server.mjs</text><rect x="530" y="110" width="138" height="40" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="599.0" y="135.0" text-anchor="middle" font-size="13" font-weight="600" fill="#3767a8">main thread</text><text x="364" y="145" text-anchor="start" font-size="13" font-weight="400" fill="#5a6b7e">own memory</text><rect x="350" y="170" width="330" height="60" rx="4" fill="#fff" stroke="#cbd3db"/><text x="364" y="194" text-anchor="start" font-size="14" font-weight="600" fill="#1b2632">Process 3: server.mjs</text><rect x="530" y="180" width="138" height="40" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="599.0" y="205.0" text-anchor="middle" font-size="13" font-weight="600" fill="#3767a8">main thread</text><text x="364" y="215" text-anchor="start" font-size="13" font-weight="400" fill="#5a6b7e">own memory</text></svg></div>
+<table>
+<tr><th></th><th>Worker</th><th>Cluster</th></tr>
+<tr><td>You add</td><td>A thread, in the same process</td><td>Processes, each a full copy of the server on the same port</td></tr>
+<tr><td>The problem it solves</td><td>One task computes for too long</td><td>Too many requests for one process</td></tr>
+<tr><td>In this example</td><td>The report moves away. The main thread stays free for orders</td><td>Each copy takes a part of the requests. A report still blocks the copy that gets it</td></tr>
+</table>
+<p>In both pictures, the threads run in parallel if there are enough cores. And inside each main thread, the requests are concurrent.</p>
+<p>The <code>cluster</code> module calls its processes "workers" too. They are processes, not worker threads. <span class="cite">(<a href="https://nodejs.org/api/cluster.html">Node.js</a>)</span></p>
+
+<h2>Check</h2>
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+<h2>Next</h2>
+<p>Paste your result into Claude Code, and ask there about anything that is still unclear. The terms are in the <a href="../reference/glossary.html">glossary</a>.</p>
+<h2>Sources</h2>
+<ul>
+<li><strong>Read next:</strong> <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/threads-intro.pdf">Operating Systems: Three Easy Pieces, "Concurrency: An Introduction"</a>. Threads, shared memory, and switches between threads.</li>
+<li><a href="https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-intro.pdf">The same book, "The Abstraction: The Process"</a> and <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-mechanisms.pdf">"Mechanism: Limited Direct Execution"</a>. What a process is, and how a context switch works.</li>
+<li><a href="https://nodejs.org/api/worker_threads.html">Node.js: worker_threads</a> and <a href="https://nodejs.org/api/cluster.html">Node.js: cluster</a>.</li>
+</ul>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+quiz('#quiz', 'Processes, threads and cores', [
+  {type: 'choice', topic: 'Concurrent or parallel (section 4)',
+   q: '<p>A small server has <strong>1 core</strong>. A process on it has 2 threads, and both are computing. Which one is true?</p>',
+   opts: ['They are concurrent, but not parallel', 'They are parallel, but not concurrent', 'They are both concurrent and parallel'],
+   why: 'Both are in progress, so they are concurrent. One core runs one thread at a time, so they never run at the same instant.'},
+
+  {type: 'choice', topic: 'I/O-bound or CPU-bound (section 4)',
+   q: '<p>You have two jobs. Job 1 calls 50 other APIs and waits for the answers. Job 2 resizes 50 images, which is all calculation. The machine has 8 cores. What helps each job most?</p>',
+   opts: ['Job 1: concurrency. Job 2: parallelism', 'Job 1: parallelism. Job 2: concurrency', 'Job 1: parallelism. Job 2: parallelism'],
+   why: 'Job 1 mostly waits, so one thread can have all 50 calls in progress. Job 2 computes all the time, so it only finishes sooner when several cores work on it.'},
+
+  {type: 'choice', topic: 'What a context switch saves (section 5)',
+   q: '<p>The operating system stops thread A and runs thread B. Later, A continues exactly where it stopped. Why is that possible?</p>',
+   opts: ['Its position and registers were saved', 'Its code restarted from the top', 'Its work was finished by B'],
+   why: 'Before B runs, A\'s position in the code and its registers are saved in memory. Loading them again lets A continue.'},
+
+  {type: 'choice', topic: 'Same process or another one (section 5)',
+   q: '<p>A core changes from one thread to another. When does that switch cost more?</p>',
+   opts: ['The next thread is in another process', 'The next thread is in the same process', 'Every switch costs exactly the same amount'],
+   why: 'Threads of one process share their memory. For a thread of another process, the core has to change to that memory too.'},
+
+  {type: 'choice', topic: 'Worker or cluster (section 7)',
+   q: '<p>Your API only reads from the database, and no request computes for long. Now there are too many requests for one process. The machine has 8 cores. What do you add?</p>',
+   opts: ['A cluster, so more processes take requests', 'A worker, so the reads move away', 'Nothing, one thread already uses 8 cores'],
+   why: 'No single task is too heavy, so there is nothing to move to a worker. More processes means more main threads, and each one can use its own core.'},
+
+  {type: 'recall', topic: 'Explaining processes and threads',
+   q: '<p>An interviewer asks: "What is the difference between a process and a thread, and between concurrency and parallelism?" Say it out loud, then write it in three or four sentences.</p>',
+   points: ['A process is a running program with its own memory.', 'A thread runs the code inside a process, and shares the memory of that process.', 'Concurrency: several tasks are in progress during the same period. One core is enough.', 'Parallelism: several tasks run at the same instant. It needs more than one core.']},
+]);
+</script>
+</body>
+</html>
