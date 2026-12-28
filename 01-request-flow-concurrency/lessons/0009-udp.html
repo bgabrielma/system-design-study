@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UDP, and how it differs from TCP</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="tcp-handshake/video.html">TCP handshake video</a></p>
+<h1>UDP, and how it differs from TCP</h1>
+<p>What you give up without the handshake, and when that is the better choice.</p>
+<div class="fig"><svg viewBox="0 0 680 216" role="img" aria-label="Packet 2 is lost. TCP holds packet 3 until packet 2 is sent again. UDP delivers packet 3 at once."><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#5a6b7e"/></marker></defs><text x="0" y="16" text-anchor="start" font-size="14" font-weight="600" fill="#1b2632">Packet 2 is lost. What does the app receive, and when?</text><text x="0" y="60" text-anchor="start" font-size="14" font-weight="600" fill="#1b2632">TCP</text><rect x="60" y="36" width="80" height="38" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="100.0" y="60.0" text-anchor="middle" font-size="13" font-weight="600" fill="#3767a8">1</text><rect x="150" y="36" width="300" height="38" rx="4" fill="#b3413a" fill-opacity=".12" stroke="#b3413a"/><text x="300.0" y="60.0" text-anchor="middle" font-size="13" font-weight="600" fill="#b3413a">3 waits, 2 is sent again</text><rect x="460" y="36" width="80" height="38" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="500.0" y="60.0" text-anchor="middle" font-size="13" font-weight="600" fill="#3767a8">2</text><rect x="550" y="36" width="80" height="38" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="590.0" y="60.0" text-anchor="middle" font-size="13" font-weight="600" fill="#3767a8">3</text><text x="0" y="128" text-anchor="start" font-size="14" font-weight="600" fill="#1b2632">UDP</text><rect x="60" y="104" width="80" height="38" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="100.0" y="128.0" text-anchor="middle" font-size="13" font-weight="600" fill="#3767a8">1</text><rect x="150" y="104" width="80" height="38" rx="4" fill="#b3413a" fill-opacity=".12" stroke="#b3413a"/><text x="190.0" y="128.0" text-anchor="middle" font-size="13" font-weight="600" fill="#b3413a">2 lost</text><rect x="240" y="104" width="80" height="38" rx="4" fill="#3767a8" fill-opacity=".12" stroke="#3767a8"/><text x="280.0" y="128.0" text-anchor="middle" font-size="13" font-weight="600" fill="#3767a8">3</text><text x="334" y="128" text-anchor="start" font-size="13" font-weight="400" fill="#5a6b7e">the app never gets 2</text><line x1="60" y1="172" x2="630" y2="172" stroke="#5a6b7e" stroke-width="1.5" marker-end="url(#a)"/><text x="638" y="177" text-anchor="start" font-size="13" font-weight="400" fill="#5a6b7e">time</text></svg></div>
+<h2>1. A video call</h2>
+<p>You are in a video call. Your computer sends small pieces of sound and picture all the time. Each piece travels in a <strong>packet</strong>.</p>
+
+<h2>2. What breaks with TCP</h2>
+<p>Packet 2 is lost on the way. TCP promises that everything arrives, in order. So packet 3 has to wait on the receiving side until packet 2 is sent again and arrives. <span class="cite">(<a href="https://www.rfc-editor.org/rfc/rfc9293.html">RFC 9293</a>)</span></p>
+<p>For an order in a shop, that is what you want. In a call, packet 2 is old by the time it arrives, and it made packet 3 late too.</p>
+
+<h2>3. Why</h2>
+<p>TCP cannot know that you no longer need packet 2. The wait is the price of its promise.</p>
+
+<h2>4. UDP</h2>
+<p><strong>UDP</strong> makes no such promise. It has no handshake: the first packet already carries data. It does not send lost packets again, and it does not put packets in order. <span class="cite">(<a href="https://www.rfc-editor.org/rfc/rfc768.html">RFC 768</a>)</span> <span class="cite">(<a href="https://www.rfc-editor.org/rfc/rfc8085.html">RFC 8085</a>)</span></p>
+<div class="key"><p><strong>TCP: everything arrives, in order, even if it has to wait. UDP: each packet is sent once, and may be lost.</strong></p></div>
+
+<h2>5. When to use which</h2>
+<table>
+<tr><th></th><th>TCP</th><th>UDP</th></tr>
+<tr><td>Handshake first</td><td>Yes</td><td>No</td></tr>
+<tr><td>Lost packets</td><td>Sent again</td><td>Stay lost, unless the app handles it</td></tr>
+<tr><td>Order</td><td>Kept</td><td>Not kept</td></tr>
+<tr><td>Good for</td><td>Orders, web pages, files</td><td>Video calls</td></tr>
+</table>
+<p><strong>One surprise: HTTP/3 runs on UDP.</strong> It uses a protocol called QUIC, which sits on top of UDP and sends lost data again itself. So a streamed video is not always TCP: over HTTP/3, it uses UDP and still arrives complete. <span class="cite">(<a href="https://www.rfc-editor.org/rfc/rfc9000.html">RFC 9000</a>)</span> <span class="cite">(<a href="https://www.rfc-editor.org/rfc/rfc9114.html">RFC 9114</a>)</span></p>
+
+<h2>Check</h2>
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+<h2>Next</h2>
+<p>Paste your result into Claude Code, and ask there about anything that is still unclear. The terms are in the <a href="../reference/glossary.html">glossary</a>.</p>
+<h2>Sources</h2>
+<ul>
+<li><strong>Read next:</strong> <a href="https://www.rfc-editor.org/rfc/rfc768.html">RFC 768: User Datagram Protocol</a>. The whole standard is three pages.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc8085.html">RFC 8085: UDP Usage Guidelines</a>. UDP does not send lost packets again.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9293.html">RFC 9293: TCP</a>. Reliable delivery, in order.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc8835.html">RFC 8835: Transports for WebRTC</a>. Browser calls use UDP first, and TCP when UDP is blocked.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9000.html">RFC 9000: QUIC</a> and <a href="https://www.rfc-editor.org/rfc/rfc9114.html">RFC 9114: HTTP/3</a>.</li>
+</ul>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+quiz('#quiz', 'UDP', [
+  {type: 'choice', topic: 'A lost packet (section 2)',
+   q: '<p>Packets 1 and 3 reach a computer. Packet 2 was lost. The connection uses <strong>TCP</strong>. What does the app on that computer get now?</p>',
+   opts: ['Only packet 1, and 3 waits', 'Packets 1 and 3, without 2', 'Nothing, the connection has to restart'],
+   why: 'TCP delivers in order. Packet 3 has arrived, but it waits until packet 2 is sent again.'},
+
+  {type: 'choice', topic: 'TCP or UDP (section 5)',
+   q: '<p>You build a voice call feature. A piece of sound that arrives late is useless. What fits best?</p>',
+   opts: ['UDP, because late sound has no value', 'TCP, because every sound piece must arrive', 'TCP, because it starts without a handshake'],
+   why: 'With TCP, one lost piece makes the next ones wait. With UDP, the call goes on without it.'},
+
+  {type: 'choice', topic: 'HTTP/3 (section 5)',
+   q: '<p>HTTP/3 runs on UDP, but a web page still arrives complete. Who sends the lost data again?</p>',
+   opts: ['QUIC, the protocol on top of UDP', 'UDP itself, when it runs under HTTP', 'Nobody, the browser just guesses the rest'],
+   why: 'UDP does not send anything again. QUIC adds that part itself.'},
+]);
+</script>
+</body>
+</html>
