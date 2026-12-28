@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: Autoscaling and elasticity</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="autoscaling-elasticity/video.html">Video</a></p>
+<h1>Practice: Autoscaling and elasticity</h1>
+<p>Ten questions about another case: an electronics shop on its yearly discount day. Answer from memory, without going back to the video. The goal is to say what the autoscaler does, why it can fail, and what you would choose instead.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 10 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://learn.microsoft.com/en-us/azure/architecture/best-practices/auto-scaling">Azure Architecture Center, "Autoscaling"</a>. Read the introduction and "Application design considerations". The parts about the settings of Azure products can wait.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const AZURE = 'https://learn.microsoft.com/en-us/azure/architecture/best-practices/auto-scaling';
+const NIST = 'https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-145.pdf';
+const SQS = 'https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-using-sqs-queue.html';
+const ECS = 'https://docs.aws.amazon.com/AmazonECS/latest/developerguide/capacity-autoscaling-best-practice.html';
+const SCHED = 'https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html';
+const SRE = 'https://sre.google/sre-book/addressing-cascading-failures/';
+const HPA = 'https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/';
+const DRAIN = 'https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html';
+const PG = 'https://www.postgresql.org/docs/current/runtime-config-connection.html';
+const LIMIT = 'https://learn.microsoft.com/en-us/azure/architecture/patterns/throttling';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'Autoscaling and elasticity', [
+  {type: 'choice', topic: 'Scaling or elasticity (video 0:37)',
+   q: '<p>For the discount day, a person adds three servers by hand. The shop handles the traffic. A month later, the three servers still run, almost empty. Which sentence is right?</p>',
+   opts: ['The shop scaled, but it was not elastic', 'The shop was elastic, but it did not scale', 'The shop scaled, and it was also elastic'],
+   why: 'More capacity handled more load, so it scaled. Elastic means that the capacity follows the load in both directions, and here it never went down again.' + src(NIST, 'NIST SP 800-145, "Rapid elasticity"')},
+
+  {type: 'choice', topic: 'A metric for background workers (video 3:05)',
+   q: '<p>Background workers take jobs from a queue and create the invoices. After the discount day starts, customers wait an hour for an invoice. Which metric should the autoscaler of the workers follow?</p>',
+   opts: ['Queue length per worker', 'Requests per API server', 'Latency of the shop\'s pages'],
+   why: 'The jobs that wait for each worker show how late the workers are, and the number goes down when you add workers. The other two describe the API servers.' + src(SQS, 'AWS, scaling based on a queue')},
+
+  {type: 'choice', topic: 'Low CPU and slow requests (video 2:33)',
+   q: '<p>The autoscaler follows CPU, with a target of 60 percent. Every page takes six seconds, because the database answers slowly. The CPU of the API servers is at 15 percent. What does the autoscaler do about the slow pages?</p>',
+   opts: ['Nothing, because requests that wait use almost no CPU', 'It adds servers, because slow requests push the CPU up', 'It adds servers, because it also follows the page time'],
+   why: 'It only sees its own metric, and 15 percent is far below the target. More servers would not help either: the bottleneck is the database, so start there.' + src(ECS, 'AWS, "The waiting server"')},
+
+  {type: 'choice', topic: 'Too late for the peak (video 4:20)',
+   q: '<p>The discounts start at 8:00, and the traffic jumps in a few seconds. The autoscaler reacts correctly, but the shop is overloaded until 8:04, when the new servers are ready. What is the best fix for next year?</p>',
+   opts: ['Raise the minimum number of servers before 8:00', 'Raise the maximum number of servers before 8:00', 'Remove the health check, so that servers start sooner'],
+   why: 'A new server needs minutes, so a reaction always comes after the jump. The hour is known: schedule it. A higher maximum starts nothing by itself, and without a health check, customers reach servers that are not ready.' + src(SCHED, 'AWS, scheduled scaling')},
+
+  {type: 'choice', topic: 'One more than needed (video 4:28)',
+   q: '<p>At the peak, three servers are just enough for the traffic. The team plans four. What is the main reason?</p>',
+   opts: ['If one fails, the other three still carry the peak', 'A load balancer needs an even number of servers', 'With four, the database can accept more connections'],
+   why: 'With three, one failure leaves too little capacity, and the overload can take down the others too: a cascading failure.' + src(SRE, 'Google SRE book, cascading failures')},
+
+  {type: 'choice', topic: 'Servers that come and go (video 5:01)',
+   q: '<p>In the evening, the traffic moves a little above and a little below the point where a third server is needed. The autoscaler adds a server, removes it two minutes later, adds it again, and so on. What should the team change?</p>',
+   opts: ['Remove a server only after the traffic stays low for a while', 'Remove a server at once, as soon as the traffic is a bit lower', 'Remove the minimum, so that the autoscaler decides more freely'],
+   why: 'This is flapping. Add fast, but remove slowly. A cooldown, a wait after each change, also helps.' + src(HPA, 'Kubernetes, stability of workload scale')},
+
+  {type: 'choice', topic: 'Removing a server (video 5:39)',
+   q: '<p>The autoscaler wants to remove a server that is still working on twenty orders. With connection draining, what happens to these orders?</p>',
+   opts: ['They can finish there, while new requests go to other servers', 'They stop there, and the load balancer sends them to other servers', 'They finish there, and new requests go to that server as before'],
+   why: 'The load balancer sends no new requests to that server, and waits for the running ones, up to a time limit. Only then does the server stop.' + src(DRAIN, 'AWS, deregistration delay')},
+
+  {type: 'fill', topic: 'The maximum (video 6:20)',
+   q: '<p>Each server opens a pool of 30 database connections. The database accepts 200 connections, and nothing else uses it. There is no pooler. What is the highest maximum that you can set for the number of servers?</p>',
+   fields: [{label: 'Maximum number of servers', ok: '6'}],
+   hint: 'Servers multiplied by pool size must stay below the limit.',
+   why: 'Six servers open 180 connections. A seventh would bring it to 210, and the database would refuse some of them.' + src(PG, 'PostgreSQL, max_connections')},
+
+  {type: 'choice', topic: 'Control what comes in (video 7:46)',
+   q: '<p>The servers have enough capacity for all the customers. But one script sends 300 requests per second to find the cheapest laptop, while a normal customer sends one or two. You want to stop only this script\'s extra requests. What fits best?</p>',
+   opts: ['Rate limiting', 'Load shedding', 'A waiting room'],
+   why: 'Rate limiting looks at one client. Load shedding looks at how full the server is, and a waiting room holds the customers in a line when there are too many of them.' + src(LIMIT, 'Azure, Throttling pattern')},
+
+  {type: 'recall', topic: 'Explaining the plan for a peak',
+   q: '<p>An interviewer asks: "Your shop has a sale tomorrow at 8:00, with fifty times the normal traffic. How do you prepare the servers, and what can still go wrong?" Say it out loud, then write it in five or six sentences.</p>',
+   points: ['The servers are stateless and behind a load balancer with health checks, so any server can be added or removed.', 'The autoscaler follows requests per server, with a target below the limit, a minimum and a maximum.', 'New servers take minutes, so raise the minimum before 8:00, with one server more than the peak needs.', 'The number of servers multiplied by the pool size must stay below the connection limit of the database. A pooler helps.', 'The database is still the limit: more servers don\'t make a slow query or a hot row faster.', 'If more people come than you can serve: a waiting room, rate limiting, load shedding.', 'After the sale, drain a server before it is removed. The cost: you pay for the room that you keep free.']},
+]);
+</script>
+</body>
+</html>

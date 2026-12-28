@@ -1,0 +1,48 @@
+{
+ "resumo": "An autoscaler adds and removes servers to follow the traffic. Which number it should follow, why new servers come too late for a sale, how to remove one without breaking a purchase, and why the database sets the maximum.",
+ "chapters": [
+  {"at": "Ana is on the", "label": "Scaling or elasticity"},
+  {"at": "It needs two things", "label": "Two conditions"},
+  {"at": "The autoscaler works in", "label": "The loop: target, minimum, maximum"},
+  {"at": "Which metric should you", "label": "Which metric"},
+  {"at": "Now the big problem:", "label": "New servers come late"},
+  {"at": "A new server can", "label": "Warm-up, flapping, draining"},
+  {"at": "So the servers grow", "label": "The database is the next limit"},
+  {"at": "And if more people", "label": "When it is still too much"},
+  {"at": "Last, the cost.", "label": "Cost, and the interview answer"}
+ ],
+ "concepts": [
+  {"at": "Elasticity means that", "term": "Elasticity", "def": "The capacity follows the load, up and down. Scaling alone only means adding capacity to handle more load."},
+  {"at": "It reads a metric,", "term": "Metric and target", "def": "The autoscaler compares a number, such as requests per server, with a target, and adds or removes servers."},
+  {"at": "you also set a", "term": "Minimum and maximum", "def": "The minimum keeps a spare server for a failure. The maximum limits the bill and protects the database."},
+  {"at": "But CPU can mislead", "term": "Low CPU, slow requests", "def": "Requests that wait for the database use almost no CPU, so the autoscaler sees quiet servers. Find the bottleneck first."},
+  {"at": "That's a cascading failure.", "term": "Cascading failure", "def": "One overloaded server fails, the others get its traffic, and they fail too."},
+  {"at": "The second is scheduled", "term": "Scheduled scaling", "def": "The hour of the peak is known, so raise the minimum before it. New servers need minutes."},
+  {"at": "So give it a", "term": "Warm-up", "def": "For a set time, the numbers of a new server stay out of the average that the autoscaler reads."},
+  {"at": "That's flapping.", "term": "Flapping and cooldown", "def": "Servers are added and removed again and again. Add fast, remove slowly, or wait after each change."},
+  {"at": "the load balancer drains", "term": "Connection draining", "def": "No new requests to the server, and the running ones can finish, up to a time limit. Then it stops."},
+  {"at": "the number of servers,", "term": "Servers × pool size", "def": "All the connection pools together must stay below the connection limit of the database."},
+  {"at": "Or put a pooler", "term": "Pooler", "def": "PgBouncer sits between the servers and PostgreSQL. In transaction mode, it lends a connection for one transaction."},
+  {"at": "There are three tools.", "term": "Waiting room, rate limiting, load shedding", "def": "Hold the buyers in a line, limit one client, or refuse some requests when the server is near its limit."}
+ ],
+ "quiz": [
+  {
+   "q": "A concert site keeps one counter row for the most popular concert, and every purchase changes that row. Purchases of this concert are slow. The team doubles the API servers. What happens to these purchases?",
+   "opts": ["They run twice as fast, because twice as many servers share them", "They stay about as slow, because the changes still run one at a time", "They run faster only if the new servers have finished their warm-up"],
+   "ok": 1,
+   "why": "It is a hot row: the database changes it one at a time. The number of servers does not change that."
+  },
+  {
+   "q": "A team puts a pooler between its servers and PostgreSQL. In which way does this help?",
+   "opts": ["PostgreSQL can run more queries, because the pooler adds processor", "Each query runs faster, because the pooler keeps copies of the data", "Many server connections share a small number of database connections"],
+   "ok": 2,
+   "why": "In transaction mode, a database connection is lent for one transaction and then given to the next. The database itself gets no more power."
+  },
+  {
+   "q": "A server is close to its limit. To protect itself, it answers part of the requests at once with \"service unavailable\", and serves the others well. What is this called?",
+   "opts": ["Load shedding", "A waiting room", "Connection draining"],
+   "ok": 0,
+   "why": "Load shedding looks at the server. A waiting room holds people before they enter, and draining is for a server that will be removed."
+  }
+ ]
+}
