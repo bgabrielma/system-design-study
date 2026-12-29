@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: Scaling the database</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="scaling-the-database/video.html">Video</a></p>
+<h1>Practice: Scaling the database</h1>
+<p>Ten questions about another case: a food delivery app with a PostgreSQL database. The table <code>restaurants</code> holds <code>portions_left</code>, and the table <code>orders</code> gets one new row for each order. Placing an order is one transaction with two writes: lower <code>portions_left</code> of the restaurant, then insert the order. PostgreSQL has its default settings, unless the question says something else. Answer from memory.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 10 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/sharding">Azure Architecture Center, "Sharding pattern"</a>. Read "Shard key selection" and "When to use this pattern": they are short, and they also say when not to shard.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const DOC = 'https://www.postgresql.org/docs/current/';
+const AZURE = 'https://learn.microsoft.com/en-us/azure/architecture/patterns/sharding';
+const QUEUE = 'https://learn.microsoft.com/en-us/azure/architecture/patterns/queue-based-load-leveling';
+const BREWER = 'https://www.infoq.com/articles/cap-twelve-years-later-how-the-rules-have-changed/';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'Scaling the database', [
+  {type: 'choice', topic: 'Reading a plan (video 1:07)',
+   q: '<p>The page "My orders" is slow. <code>EXPLAIN</code> shows a sequential scan on <code>orders</code>. The table has 20 million rows, and the query returns the 4 orders of one customer. What should the team do first?</p>',
+   opts: ['Add an index on the customer', 'Add a replica for this query', 'Shard the orders by customer'],
+   why: 'A sequential scan reads all the rows to find 4. An index leads straight to them. The database stays on one server, and the cost is that each new order must also update the index.' + src(DOC + 'using-explain.html', 'PostgreSQL, "Using EXPLAIN"')},
+
+  {type: 'choice', topic: 'The order of the columns in an index (video 1:31)',
+   q: '<p>The table <code>orders</code> has one index on two columns: first the restaurant, then the date. There are 50,000 restaurants. Which query does this index help the least?</p>',
+   opts: ['All the orders of one date', 'All the orders of one restaurant', 'The orders of one restaurant on one date'],
+   why: 'The index is sorted by restaurant first. So the orders of one date are all over it, a few for each restaurant, and PostgreSQL will probably read the whole table. The other two queries give the first column, the restaurant.' + src(DOC + 'indexes-multicolumn.html', 'PostgreSQL, "Multicolumn Indexes"')},
+
+  {type: 'choice', topic: 'The order that disappeared (video 4:46)',
+   q: '<p>Mia places an order, and the app confirms it. She opens "My orders", which reads from a replica. The order isn\'t there. A few seconds later, it is. Which change fixes this for Mia?</p>',
+   opts: ['After she orders, send her reads to the primary for a short time', 'Add more replicas, so that each one has fewer reads to answer', 'Add an index, so that the replica finds her order more quickly'],
+   why: 'The replica was behind: that is replication lag. Mia needs to read her own writes, and the primary always has them. The cost is more load on the primary.' + src(DOC + 'warm-standby.html#READ-YOUR-WRITES-CONSISTENCY', 'PostgreSQL, "Read-Your-Writes Consistency"')},
+
+  {type: 'choice', topic: 'What asynchronous replication can lose (video 3:50)',
+   q: '<p>Replication is asynchronous. The primary is destroyed, and a replica takes over. Which orders can be missing now?</p>',
+   opts: ['Confirmed orders that the replica had not received', 'Only orders that the app had not confirmed yet', 'No orders, because a replica has a full copy'],
+   why: 'With asynchronous replication, the primary confirms the commit first, and the replica gets the change a moment later. With synchronous replication, the commit would wait for a replica.' + src(DOC + 'warm-standby.html#SYNCHRONOUS-REPLICATION', 'PostgreSQL, "Synchronous Replication"')},
+
+  {type: 'choice', topic: 'Split brain (video 5:42)',
+   q: '<p>The primary is cut off from the network for a minute, and a replica is promoted. Then the old primary is back, and it still accepts orders. Two customers get the same last portion, one on each server. What was missing in the failover?</p>',
+   opts: ['A step that makes sure the old primary has stopped', 'A second replica that has a full copy of the data', 'A tool that detects that the primary doesn\'t answer'],
+   why: 'Two servers accept writes as the primary: that is split brain. The failure was detected, but nobody stopped the old primary.' + src(DOC + 'warm-standby-failover.html', 'PostgreSQL, "Failover"')},
+
+  {type: 'choice', topic: 'A peak of writes (video 5:59)',
+   q: '<p>Each time somebody opens the page of a restaurant, the app saves one row for the statistics. Every evening there is a peak of two hours, and the primary can\'t keep up with these writes. Nobody looks at the statistics before the next day. Which change fits?</p>',
+   opts: ['A queue, and a worker that saves many rows in one command', 'Three read replicas, so that each one takes some new rows', 'One more index, so that each new row is saved in less time'],
+   why: 'The peak makes the queue longer, and the worker writes at a speed that the database can handle. The rows arrive later, and that is fine here. It would not fit an order for the last portion, because that customer needs the answer now. Replicas take no writes from the app, and every index makes each write slower.' + src(QUEUE, 'Azure, "Queue-Based Load Leveling pattern"')},
+
+  {type: 'choice', topic: 'Choosing the shard key (video 8:22)',
+   q: '<p>The app must shard the tables <code>restaurants</code> and <code>orders</code>. There are many restaurants, and each one has orders every day. Placing an order should stay one normal transaction in one database. Which shard key fits?</p>',
+   opts: ['The restaurant ID', 'The customer ID', 'The month of the order'],
+   why: 'The row of the restaurant and its new order are then on the same shard. With the customer as the key, they can be on two shards. With the month, every new order goes to the same shard.' + src(AZURE, 'Azure, "Sharding pattern"')},
+
+  {type: 'choice', topic: 'The hot shard (video 9:37)',
+   q: '<p>The shard key is a hash of the restaurant ID. Tonight, one famous restaurant gets half of all the orders. Its shard is full, and the others are almost idle. Why didn\'t the hash prevent this?</p>',
+   opts: ['One restaurant ID is always on one shard', 'A hash puts neighbouring IDs on one shard', 'A hash changes when a shard gets too full'],
+   why: 'A hash spreads different IDs. It can\'t divide one ID. You can give this restaurant a shard of its own, use a finer key, or keep load away with a cache and a waiting room.' + src(AZURE, 'Azure, "Sharding pattern"')},
+
+  {type: 'choice', topic: 'Which side an operation takes (video 13:06)',
+   q: '<p>The network between the primary and a replica breaks. Both servers still run, and the replica can still answer reads, but its data may be old. For which operation is that old answer acceptable?</p>',
+   opts: ['Showing how many reviews a restaurant has', 'Checking if the last portion is still free', 'Checking if a gift card still has money left'],
+   why: 'An old number of reviews hurts nobody, so this operation can take availability. The other two decide about something that can be used only once, so they need consistency: they must reach the primary, or fail.' + src(BREWER, 'Brewer, "CAP Twelve Years Later"')},
+
+  {type: 'recall', topic: 'Explaining how a database grows',
+   q: '<p>An interviewer asks: "Your database can\'t take the traffic any more. What do you do, in which order, and what does each step cost?" Say it out loud, then write it. At the end, say what CAP means for your design.</p>',
+   points: ['First measure. EXPLAIN shows the plan: a sequential scan that reads a big table to find a few rows usually means that an index is missing.', 'An index on several columns starts with the column that the queries give with an exact value. The cost: every write must also update the index.', 'Then fewer open connections, a cache, and a bigger machine. All of this still works with one database.', 'If reads are the limit: replicas. Writes still go to the primary. The cost is old data, so after a write, the same user reads from the primary.', 'Asynchronous replication can lose the last confirmed commits when the primary dies. Synchronous replication prevents that, and makes each commit wait.', 'Failover: a replica is promoted, and the old primary must have stopped, or there are two primaries.', 'If writes are the limit, first make them cheaper: remove unused indexes, save many rows in one command, and put a queue in front of the database when the answer can wait. A repeated message must change nothing.', 'If that is not enough, or the data is too big: shards. The key spreads the load, and keeps together the rows of one operation.', 'The cost of shards: a hot shard, queries without the key ask every shard, transactions over two shards, unique rules, and moving rows when you add a shard.', 'CAP: only during a network partition, you choose between an answer that may be old and no answer. You choose for each operation.', 'If they ask about NoSQL: choose by how you use the data, not by "it scales". Data that you find by one key fits a key-value store.']},
+]);
+</script>
+</body>
+</html>

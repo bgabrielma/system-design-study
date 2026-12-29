@@ -1,0 +1,27 @@
+# Lab: scaling the database. One primary with a replica, four shards, and Redis.
+# The images are already on this Mac. The passwords are for this lab only, and every port is open to this Mac only.
+name: scaling-lab
+x-pg: &pg
+  image: postgres:16-alpine
+  environment: { POSTGRES_PASSWORD: lab, POSTGRES_DB: shop }
+  healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d shop"], interval: 2s, retries: 60 }
+services:
+  primary:
+    <<: *pg
+    ports: ["127.0.0.1:5440:5432"]
+    volumes: ["./sql:/sql", "./allow-replication.sh:/docker-entrypoint-initdb.d/allow-replication.sh:ro"]
+  replica:                       # copies the primary once (pg_basebackup), then receives every change
+    <<: *pg
+    user: postgres
+    ports: ["127.0.0.1:5441:5432"]
+    volumes: ["./sql:/sql"]
+    depends_on: { primary: { condition: service_healthy } }
+    entrypoint: ["sh", "-c", "[ -s $$PGDATA/PG_VERSION ] || pg_basebackup -h primary -U postgres -D $$PGDATA -R -X stream; chmod 700 $$PGDATA; exec postgres"]
+  shard0: { <<: *pg, profiles: [shards], volumes: ["./sql:/sql"] }
+  shard1: { <<: *pg, profiles: [shards], volumes: ["./sql:/sql"] }
+  shard2: { <<: *pg, profiles: [shards], volumes: ["./sql:/sql"] }
+  shard3: { <<: *pg, profiles: [shards], volumes: ["./sql:/sql"] }
+  redis:
+    image: redis:7-alpine
+    profiles: [cache]
+    ports: ["127.0.0.1:6390:6379"]

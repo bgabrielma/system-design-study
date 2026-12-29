@@ -1,0 +1,34 @@
+{
+ "resumo": "The API servers grow, and the database becomes the limit. The steps in order: the right index, a cache and a bigger machine, then replicas for reads, then cheaper writes, then shards, with the cost of each. Then what CAP really says when the network between the servers breaks.",
+ "chapters": [
+  {"at": "Ana is on the website", "label": "A full database, the plan and the index"},
+  {"at": "Say most of the", "label": "Read replicas"},
+  {"at": "When does a replica", "label": "Asynchronous replication and lag"},
+  {"at": "Replicas have a second", "label": "Failover and split brain"},
+  {"at": "Now the writes.", "label": "Many writes: batches and a queue"},
+  {"at": "So far, one server", "label": "Partitioning and sharding"},
+  {"at": "Which row goes to", "label": "The shard key and the hot shard"},
+  {"at": "Sharding has more costs.", "label": "What sharding costs"},
+  {"at": "Now the data is", "label": "CAP"},
+  {"at": "So is No S-Q-L", "label": "SQL or NoSQL, and the interview answer"}
+ ],
+ "concepts": [
+  {"at": "The fix is an index:", "term": "Index", "def": "An extra sorted structure that leads straight to the rows. Every write must also update it."},
+  {"at": "The order of the columns", "term": "Order of the columns", "def": "An index is sorted by its first column. So that is the column that your queries give with an exact value."},
+  {"at": "That first server is", "term": "Primary and replicas", "def": "Every write goes to the primary. Reads can go to a replica, a full copy. Replicas do not add write capacity."},
+  {"at": "replication is asynchronous.", "term": "Asynchronous or synchronous", "def": "Asynchronous: fast, but a dead primary can lose the last confirmed commits. Synchronous: each commit waits for a replica."},
+  {"at": "What she needs is", "term": "Read your own writes", "def": "After you change something, your next read shows it. The fix: send that user's reads to the primary for a short time."},
+  {"at": "That's split brain.", "term": "Split brain", "def": "Two servers accept writes as the primary. The failover must make sure that the old one has stopped."},
+  {"at": "Third, a queue in", "term": "Queue in front of the database", "def": "A worker writes at a steady speed, many rows at once. The data arrives later, so it fits only when the answer can wait."},
+  {"at": "There's a smaller step:", "term": "Partitioning or sharding", "def": "Partitioning: one table in smaller tables, on one server. Sharding: different rows on different servers, so the writes are divided."},
+  {"at": "A good key does", "term": "Shard key", "def": "It spreads the load, and it keeps together the rows that one operation needs."},
+  {"at": "That's a hot shard.", "term": "Hot shard", "def": "One key value that everybody wants fills its shard. A hash does not help, because one value is always on one shard."},
+  {"at": "Consistent hashing avoids", "term": "Consistent hashing", "def": "A new shard takes a few parts from the others. All the other rows stay where they are."},
+  {"at": "And that's the theorem:", "term": "CAP", "def": "During a network partition, you choose: an answer that may be old (availability), or no answer (consistency). You choose for each operation."}
+ ],
+ "quiz": [
+  {"q": "A library app has five shards. The shard key is the ID of the library. A reader opens the list of all her loans, from many libraries. What happens?", "opts": ["Only the shard with most of her loans is asked", "All five shards are asked, and the slowest decides the time", "A hash of her name finds the one right shard"], "ok": 1, "why": "The query doesn't have the shard key, so her loans can be on any shard. The app must ask all of them."},
+  {"q": "A music app splits its table of plays into one smaller table for each month, all on the same server. What does this change?", "opts": ["The new plays are divided over several servers", "The plays are safe if the server dies", "A query about March reads only the table of March"], "ok": 2, "why": "This is partitioning. A query can skip the other months, but the machine is still the limit. Sharding puts the parts on different servers."},
+  {"q": "The network between a primary and its replica breaks. Both servers still run. A client asks the replica for a balance, and the replica refuses to answer. Which side of CAP does it take?", "opts": ["Consistency, because it doesn't risk an old answer", "Availability, because the server is still running", "Neither, because the network will be back soon"], "ok": 0, "why": "It can't know if the balance has changed. Refusing keeps consistency and gives up availability."}
+ ]
+}

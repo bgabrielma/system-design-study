@@ -1,0 +1,110 @@
+{
+ "title": "Scaling the database",
+ "sub": "Replicas, shards and CAP",
+ "lang": "en",
+ "lines": [
+  {"id": "a1", "text": "Ana is on the website of a ticket shop. It's sale day, and five thousand requests arrive every second."},
+  {"id": "a2", "text": "The last lesson added API servers. But they all use the same database, Postgress. Now the database is full, and every query waits. Even more API servers would only send it more work."},
+  {"id": "a4", "text": "So the database itself must grow. That's harder, because it holds the data. With two copies, one of them can show an old number of tickets.", "concept": true},
+
+  {"id": "b1", "text": "Don't start by splitting the data. First, find out what is slow."},
+  {"id": "b2", "text": "Ana opens the page with her orders. That sends a query, a question to the database: all the orders where the buyer is Ana."},
+  {"id": "b3", "text": "With no help, Postgress reads the whole table: say, ten million rows, to find Ana's three."},
+  {"id": "b4", "text": "The fix is an index: an extra structure, sorted by buyer, that leads straight to her rows."},
+  {"id": "b5", "text": "The cost: every new order must also update the index. So add one only for queries that you really run.", "concept": true},
+
+  {"id": "q1", "text": "How do you see the problem? Put the word explain before the query. Postgress then shows its plan: how it will run the query."},
+  {"id": "q2", "text": "Look for two names in the plan. A sequential scan reads all the rows. An index scan goes through the index. So a sequential scan over ten million rows, to find three, usually means that an index is missing."},
+  {"id": "q3", "text": "Now Ana wants only her orders from December. An index can have several columns: buyer, then date. It's sorted by buyer, and for each buyer, by date. So her December orders are next to each other."},
+  {"id": "q4", "text": "The order of the columns matters. This index also helps a query for the buyer alone. But with the date alone, the orders of December are all over the index, a few for each buyer."},
+  {"id": "q5", "text": "Postgress can skip from buyer to buyer. But that only helps when there are few different buyers. This shop has a million, so it will probably read the whole table."},
+  {"id": "q6", "text": "So the first column is the one that your queries give with an exact value.", "concept": true},
+  {"id": "q7", "text": "And sometimes the index is there, but Postgress doesn't use it. Say there's an index on the event, and half of all the orders are for event seven. To fetch half of the table row by row, through the index, costs more than reading all of it. So here, the sequential scan is the right plan.", "concept": true},
+
+  {"id": "b6", "text": "Next, three steps from earlier lessons. Smaller pools or a pooler, so that fewer connections are open. A cache, so that the event page doesn't ask the database each time. And a bigger machine."},
+  {"id": "b7", "text": "All of that still works with one database. If it's not enough, add more database servers.", "concept": true},
+
+  {"id": "c1", "text": "Say most of the queries are reads: event pages, searches, lists of orders."},
+  {"id": "c2", "text": "Then add reed replicas. A replica is another database server, with a copy of all the data. It keeps receiving the changes from the first server."},
+  {"id": "c3", "text": "That first server is now called the primary. Every write goes to the primary. A read can go to a replica, so each replica takes a part of the reads."},
+  {"id": "c4", "text": "But replicas don't help with writes. The primary does every write, and then each replica must apply it too."},
+  {"id": "c5", "text": "Say one server can do one thousand writes a second. Add three replicas, and the limit is still one thousand.", "concept": true},
+
+  {"id": "d1", "text": "When does a replica get Ana's order? Her purchase is a transaction: a group of writes that are kept together, or not at all. The commit makes them permanent."},
+  {"id": "d2", "text": "By default in Postgress, replication is asynchronous. The primary saves the commit on its own disk, and confirms it. The replica gets the change a moment later."},
+  {"id": "d3", "text": "That's fast. But if the primary dies in that moment, a replica takes over without Ana's order. She has a confirmation, and the order is lost."},
+  {"id": "d4", "text": "With synchronous replication, the commit waits until a replica has the change on its disk too. Then one dead server doesn't lose a confirmed order."},
+  {"id": "d5", "text": "The cost: every commit waits for the network. And if that replica stops, commits can wait without end. So have another one ready to take its place.", "concept": true},
+
+  {"id": "e1", "text": "With asynchronous replication, there's a delay until a commit is visible on the replica. That's replication lag. Usually it's under a second. But if the replica can't keep up, it grows."},
+  {"id": "e2", "text": "Ana buys a ticket, and the primary commits. Then she opens her orders. That read goes to a replica, and the order isn't there yet. She thinks that the purchase failed, and she buys again."},
+  {"id": "e4", "text": "What she needs is called reed your own writes: after you change something, your next read shows it. Other people can see it a little later.", "concept": true},
+  {"id": "e5", "text": "The fix: for a short time after her purchase, send Ana's reads to the primary. The cost is more load there."},
+  {"id": "e8", "text": "And the purchase itself never trusts a replica. It checks the tickets left on the primary.", "concept": true},
+
+  {"id": "f1", "text": "Replicas have a second job. When the primary dies, one of them is promoted: it becomes the new primary, and accepts writes. That's failover."},
+  {"id": "f2", "text": "Postgress doesn't detect the failure by itself. You need another tool for that. And until the switch, nobody can buy."},
+  {"id": "f3", "text": "There's one danger. Say the old primary was only cut off, and still accepts writes. Now there are two primaries, and each one sells the last ticket. That's split brain."},
+  {"id": "f4", "text": "So the failover must also make sure that the old primary has stopped.", "concept": true},
+
+  {"id": "w1", "text": "Now the writes. On sale day, the shop also saves every page view, for its statistics, and the primary can't keep up. Before you split the data, make the writes cheaper."},
+  {"id": "w2", "text": "First, every index makes each write slower. So remove the indexes that no query uses."},
+  {"id": "w3", "text": "Second, batching: many rows in one command. One thousand page views, saved one by one, are one thousand commits. That's extra work for each row. Saved together, they are only one commit."},
+  {"id": "w4", "text": "Third, a queue in front of the database. The API server puts a message in the queue, and answers at once: received. A worker, a program in the background, takes the messages and writes them, at a speed that the database can handle."},
+  {"id": "w5", "text": "So a peak makes the queue longer, but it doesn't overload the database. After the peak, the worker catches up. But if too many messages arrive all the time, the queue only grows.", "concept": true},
+  {"id": "w6", "text": "The cost: the user gets the word received, not the result, and the data arrives later. That's fine for page views, emails and statistics."},
+  {"id": "w7", "text": "But Ana must know now if the ticket is hers. So her purchase doesn't go through this queue. There, use the waiting room from the last lesson: buyers wait in front of the shop, and come in little by little."},
+  {"id": "w8", "text": "And most queues can deliver the same message twice. So a repeated message must change nothing. That's idem-potency, and it has its own topic.", "concept": true},
+
+  {"id": "g1", "text": "So far, one server does all the writes. When the writes, or the data, don't fit on the biggest machine, you have to split the data."},
+  {"id": "g2", "text": "There's a smaller step: partitioning. The table orders becomes several smaller tables, one for each month. A query about December reads only December. But they are all on one server, so that machine is still the limit.", "concept": true},
+  {"id": "g4", "text": "Sharding puts the parts on different servers. Each one is a database of its own, with its own part of the rows. That's a shard. With four shards, each one does a part of the writes."},
+  {"id": "g5", "text": "Don't mix up the two. A replica has a copy of all the data. A shard has a different part of it. So each shard still needs its own replica, in case it dies.", "concept": true},
+
+  {"id": "h1", "text": "Which row goes to which shard? One column decides: the shard key."},
+  {"id": "h2", "text": "A good key does two things. It spreads the load over all the shards. And it keeps together the rows that one operation needs."},
+  {"id": "h3", "text": "A bad key: the month of the order. Every new order goes to the same shard."},
+  {"id": "h4", "text": "What about the buyer? Ana's order goes to her shard, but the row of event seven can be on another one. So one purchase needs two databases."},
+  {"id": "h5", "text": "Now the event ID. The row of event seven, and all its orders, are on the same shard. So Ana's purchase is one transaction, in one database. For this shop, that's the better key.", "concept": true},
+  {"id": "h6", "text": "How does an ID become a shard? One way is ranges: events 1 to 1,000 on shard one, the next thousand on shard two. But new events get the highest IDs, and those are on sale now. So the last shard does most of the work."},
+  {"id": "h7", "text": "The other way is a hash: a function that turns each ID into a number that looks random. That spreads the events evenly. The cost: a query for events 100 to 200 must ask every shard.", "concept": true},
+
+  {"id": "i1", "text": "But there's one problem that no hash can fix. Today, everybody wants event seven. One ID is always on one shard. So that shard is full, and the other three do almost nothing. That's a hot shard."},
+  {"id": "i2", "text": "You can give event seven a shard of its own. But if every buyer changes the same row, that hot row is still the limit."},
+  {"id": "i3", "text": "Or use a finer key: the event, plus the section of the hall. Then event seven is on several shards. The cost: to count its tickets left, you must ask all of them."},
+  {"id": "i4", "text": "And keep load away from it. The event page comes from the cache, and a waiting room, a queue in front of the shop, lets the buyers in little by little.", "concept": true},
+
+  {"id": "j1", "text": "Sharding has more costs. First, queries without the shard key. Ana's orders are for different events, so they are on different shards. The shop must ask all four, and wait for the slowest."},
+  {"id": "j2", "text": "Second, transactions. Ana buys for two events, on two shards. One normal transaction can't cover both. You need two-phase commit, where several databases commit together, or a saga, which has its own topic."},
+  {"id": "j3", "text": "Third, unique rules. Each shard checks only its own rows. One order for each seat of event seven? That works: they are all on one shard. But an order number, unique in the whole shop? Two shards can both give out number 500."},
+  {"id": "j4", "text": "Fourth, adding a shard. The simple way divides the hash by the number of shards, and the remainder picks the shard. Go from four to five, and about 80 percent of the rows must move."},
+  {"id": "j5", "text": "Consistent hashing avoids most of that. Each shard owns some parts of the hash range. A new shard takes a few parts from the others, and all the other rows stay where they are.", "concept": true},
+
+  {"id": "k1", "text": "Now the data is on several machines, so the interviewer asks about the cap theorem. It has three letters: C, A, and P, and each one has an exact meaning."},
+  {"id": "k2", "text": "Consistency: every read gives the latest write, as if there were only one copy. The exact word is linear-izable. It's not the C of acid."},
+  {"id": "k3", "text": "Availability: every request that reaches a working server gets an answer, not an error."},
+  {"id": "k4", "text": "Partition tolerance: the system keeps its promise even when the network between the servers loses messages. That break is a network partition. It has nothing to do with the partitions of a table."},
+  {"id": "k5", "text": "Take the primary and one replica. The network between them breaks, but both servers still run. Ana buys the last ticket on the primary: zero left. Ben asks the replica. It still says one, and it can't know about Ana."},
+  {"id": "k6", "text": "There are two choices. The replica answers: one. That keeps availability, and gives up consistency. Or it refuses to answer until the network is back. That keeps consistency, and gives up availability."},
+  {"id": "k7", "text": "And that's the theorem: during a network partition, you can't have both.", "concept": true},
+
+  {"id": "l1", "text": "Many people say: pick two of three. But Eric Brewer, who proposed the idea, calls that misleading."},
+  {"id": "l2", "text": "You don't pick P, because networks do break. And while the network works, you don't have to give up C or A. The choice is only for the partition."},
+  {"id": "l3", "text": "And you choose for each operation, not for the whole database. The event page may show an old number, so it takes availability."},
+  {"id": "l4", "text": "The purchase takes consistency. It must reach the primary, or it fails. An error is better than one ticket sold twice.", "concept": true},
+
+  {"id": "m1", "text": "So is No S-Q-L the answer, a database that stores data in other ways than tables? People say that it scales, and that S-Q-L databases don't. That's too simple: you just saw how Postgress scales."},
+  {"id": "m2", "text": "Ask how you will use the data. A relational database, like Postgress, keeps it in tables. It answers many kinds of questions, also new ones. And one transaction can cover several tables."},
+  {"id": "m3", "text": "Dynamo D-B, for example, spreads the data over many servers by itself, by key. In return, you design the tables for questions that you know in advance. Others can be slow and expensive. And one key that everybody wants is still a problem there."},
+  {"id": "m4", "text": "So in this shop, purchases stay in Postgress. Data that you always find by one key, like a session, fits a key-value store: you give it a key, and it returns the value.", "concept": true},
+
+  {"id": "n1", "text": "In an interview, say the steps in order, each one with its cost."},
+  {"id": "n2", "text": "I measure first, I look at the plan, and I fix slow queries with an index, with the right column first. Then fewer connections, a cache, and a bigger machine."},
+  {"id": "n3", "text": "If reads are the limit, I add reed replicas. The cost is old data, so right after a purchase, Ana reads from the primary."},
+  {"id": "n8", "text": "If writes are the limit, I first make them cheaper: batches, and a queue when the answer can wait."},
+  {"id": "n4", "text": "If that's not enough, or the data is too big, I shard by event. The cost is a hot shard on sale day, and queries that ask every shard."},
+  {"id": "n5", "text": "And in a network partition, the purchase takes consistency, and the event page takes availability."},
+  {"id": "n6", "text": "In one sentence:"},
+  {"id": "n7", "text": "replicas for more reads, shards for more writes, and don't split the data before you have to."}
+ ]
+}
