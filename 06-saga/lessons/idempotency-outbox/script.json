@@ -1,0 +1,86 @@
+{
+ "title": "Idempotency and outbox",
+ "sub": "No message lost, no message counted twice",
+ "lang": "en",
+ "lines": [
+  {"id": "a1", "text": "Ana is on the website of a ticket shop, and she buys ticket 42."},
+  {"id": "a2", "text": "Three services do the work: orders, payments, and inventory. Each one has its own database."},
+  {"id": "a3", "text": "So the purchase is a saga: a sequence of local transactions, with compensations if a step fails."},
+  {"id": "a4", "text": "Orders creates order 501, as pending. Then its orchestrator, the part that leads the saga, sends payments a command: authorize payment."},
+  {"id": "a5", "text": "The command goes through the broker, the program that runs the queues. It waits in a queue until payments has handled it."},
+  {"id": "a6", "text": "Payments asks the card provider to authorize 80 euros: the money is reserved, but not taken yet.", "concept": true},
+  {"id": "a7", "text": "Two things can go wrong with that message. It can arrive twice. Or it can never be sent."},
+
+  {"id": "b1", "text": "First, twice. After its work, payments sends the broker an acknowledgement: done, don't deliver this again."},
+  {"id": "b2", "text": "Now payments authorizes the 80 euros, and crashes before the acknowledgement."},
+  {"id": "b3", "text": "Was the work done? The broker can't know. So it delivers the message again."},
+  {"id": "b4", "text": "Payments restarts, reads authorize payment, and authorizes another 80 euros. One ticket, and 160 euros reserved on Ana's card.", "concept": true},
+  {"id": "b5", "text": "Being slow is enough, too. Amazon S-Q-S, a queue service, waits 30 seconds by default. Then it can deliver the message again."},
+  {"id": "b6", "text": "This is at-least-once delivery. The message isn't lost, but it may come more than once.", "concept": true},
+  {"id": "b7", "text": "Could payments acknowledge first, and work after? That's at-most-once. Crash in between, and the message is gone. Order 501 stays pending, and that's worse.", "concept": true},
+  {"id": "b9", "text": "And exactly once? Some brokers offer it, but only inside their own system. The card provider is outside. So deliver at least once, and make a repeat harmless.", "concept": true},
+
+  {"id": "c1", "text": "An operation is idempotent if doing it five times leaves the same result as doing it once."},
+  {"id": "c2", "text": "Set order 501 to confirmed: that's idempotent. Authorize 80 euros is not. Each time, it reserves more money."},
+  {"id": "c3", "text": "You know the fix from HTTP, and from the transactions lesson: an idem-potency key. One ID for one operation, the same on every try."},
+  {"id": "c4", "text": "Who creates it? The side that starts the operation, once, before the first try. Here, the purchase already has an ID. So the key is: authorize, order 501."},
+  {"id": "c6", "text": "The later capture, when the shop takes the money, is another operation. So it has its own key.", "concept": true},
+
+  {"id": "d1", "text": "Where do you store the key? Start with inventory. All of its work is in its own database."},
+  {"id": "d2", "text": "The command reserve ticket arrives, and inventory reserves ticket 42 for Ana. But the reply is late. So the orchestrator sends the same command again, as you saw in the last lesson."},
+  {"id": "d3", "text": "Now ticket 42 is already taken. So inventory replies: ticket reservation failed. And the shop cancels a good purchase, because of a copy.", "concept": true},
+  {"id": "d4", "text": "The fix is a table of processed messages, also called an inbox. The key has a unique constraint: the database refuses the same value twice."},
+  {"id": "d5", "text": "In one local transaction, inventory saves the key, reserves the ticket, and saves its reply. It commits. Then it acknowledges."},
+  {"id": "d6", "text": "Now the copy arrives. The database refuses the key, and the transaction rolls back. So inventory doesn't reserve again. It sends the saved reply: ticket reserved.", "concept": true},
+  {"id": "d7", "text": "Why one transaction? Save the key alone, then crash: the key says done, but no ticket is reserved. Reserve first, then crash: the key is missing, so the copy runs again."},
+  {"id": "d8", "text": "And two copies at the same moment? In Postgress, the second insert of that key waits for the first transaction. If that one commits, the second is refused. If it rolls back, the second does the work.", "concept": true},
+
+  {"id": "e1", "text": "Payments is harder. The card provider is another company, so your local transaction can't cover it. A rollback doesn't release Ana's money."},
+  {"id": "e2", "text": "And you never keep a transaction open while you wait for another system. So payments works in three steps."},
+  {"id": "e3", "text": "One: a short transaction saves the key, with a status: started. Two: with no transaction open, payments calls the provider, and sends the same key. Three: another short transaction changes the status to authorized."},
+  {"id": "e4", "text": "Now crash after the call, before step three. The message comes again. The key is there, but its status is started."},
+  {"id": "e5", "text": "So don't skip the message. A key that you have seen doesn't mean that the work is done. Skip the call only when the status is authorized.", "concept": true},
+  {"id": "e6", "text": "Here, payments calls the provider again, with the same key. Stripe, for example, recognizes the key, and returns the answer that it saved. No second authorization."},
+  {"id": "e9", "text": "But check your provider's rules. Stripe can delete a key after 24 hours. Then the same key counts as new, so look up the payment before you try again.", "concept": true},
+
+  {"id": "f1", "text": "Now the second problem: the message that is never sent. Orders has two writes. Order 501 goes to its database, and the command goes to the broker."},
+  {"id": "f2", "text": "Orders commits. And it crashes before it publishes, which means sending the message to the broker."},
+  {"id": "f3", "text": "Order 501 stays pending, and payments never hears about it. The broker can't repeat what it never received.", "concept": true},
+  {"id": "f4", "text": "So publish first, and commit after? The command goes out, and then the commit fails. Now payments reserves 80 euros for an order that doesn't exist.", "concept": true},
+  {"id": "f5", "text": "This is the dual-write problem: one change, two systems, and no transaction that covers both. In either order, a crash in between leaves them different.", "concept": true},
+
+  {"id": "g1", "text": "The fix is to write to one system only. That's the transactional outbox."},
+  {"id": "g2", "text": "Orders gets one more table in its own database, called outbox. Each row is a message to send."},
+  {"id": "g3", "text": "In one local transaction, orders adds order 501, and adds the command authorize payment to the outbox. Both are saved, or neither is."},
+  {"id": "g4", "text": "Then a separate process, the relay, reads the outbox, and publishes each row. When the broker confirms, the relay marks the row as sent."},
+  {"id": "g5", "text": "Repeat the crash. Orders commits, and crashes. But the row is safe in the database, and the relay publishes it. And if the transaction rolls back? No order, no row, and no message.", "concept": true},
+
+  {"id": "h1", "text": "How does the relay find new rows? The simple way is polling: every second, for example, it asks the table for unsent rows. The cost is extra queries, and a small delay."},
+  {"id": "h3", "text": "The other way is to read the write-ahead log, where Postgress records every change. That's change data capture. Debezium is one tool for it."},
+  {"id": "h4", "text": "It's faster, with little extra load. But it depends on your database, and it's one more system to run. So I would start with polling.", "concept": true},
+
+  {"id": "i1", "text": "But the relay can crash too. It publishes authorize payment, and crashes before it marks the row."},
+  {"id": "i2", "text": "After the restart, the row still looks unsent. So the relay publishes it again.", "concept": true},
+  {"id": "i3", "text": "So you need both halves. The outbox makes sure that the message is sent. And an idempotent consumer, the service that receives it, makes a repeat harmless.", "concept": true},
+
+  {"id": "j1", "text": "Retries can also change the order of messages. Say authorize payment fails, and waits for a retry."},
+  {"id": "j2", "text": "Meanwhile, cancel authorization arrives, and finds nothing to cancel. Then the retry reserves money for a cancelled order."},
+  {"id": "j3", "text": "Some brokers keep the order inside a group, so use the order ID as the group. And let payments save that order 501 is cancelled. Then a late authorize does nothing.", "concept": true},
+
+  {"id": "k1", "text": "If the provider is down, wait one second before the retry, then two, then four, plus a random part. That's backoff. It gives the provider time to recover."},
+  {"id": "k2", "text": "But some messages fail every time. Say, a command with no amount, because of a bug."},
+  {"id": "k3", "text": "So after five tries, for example, the message moves to a dead letter queue, a separate queue for messages that keep failing. A person fixes the bug, and sends it again. The key makes that safe.", "concept": true},
+  {"id": "k5", "text": "Both tables need a cleanup. Delete outbox rows after they are sent. But keep a key for as long as its message could still come back."},
+
+  {"id": "l2", "text": "Now put both halves together. In one local transaction, inventory saves the key, reserves the ticket, and writes its reply to its own outbox. Payments writes its reply in step three, with the new status."},
+  {"id": "l4", "text": "Crash before the commit, and the message comes again. Crash after it, and the next message is already in the outbox. Either way, the purchase continues, and Ana pays once.", "concept": true},
+
+  {"id": "m1", "text": "In an interview, you can say it like this."},
+  {"id": "m2", "text": "I assume at-least-once delivery, so every consumer is idempotent. It saves a unique key in the same transaction as its change. And I send a key to the card provider."},
+  {"id": "m3", "text": "I publish through an outbox, because I can't commit to the database and the broker together."},
+  {"id": "m4", "text": "The cost: a small delay, two more tables to clean, and a relay to run. If one database can hold the whole purchase, I don't need the outbox.", "concept": true},
+
+  {"id": "n1", "text": "In one sentence:"},
+  {"id": "n2", "text": "the outbox makes sure that every message is sent, and the key makes sure that a repeat changes nothing."}
+ ]
+}

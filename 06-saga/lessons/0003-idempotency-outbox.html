@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: Idempotency and outbox</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../index.html">← All lessons</a> · <a href="idempotency-outbox/video.html">Video</a></p>
+<h1>Practice: Idempotency and outbox</h1>
+<p>Ten questions about another company, a hotel booking site. It has three services, <code>bookings</code>, <code>payments</code> and <code>rooms</code>, each with its own PostgreSQL database. They send messages through a broker with at-least-once delivery. Answer from memory, without going back to the video.</p>
+
+<div id="quiz"></div>
+<noscript><p>This page needs JavaScript to show the questions.</p></noscript>
+
+<h2>Next</h2>
+<p>Paste your result into Claude Code. Your explanation in question 10 is what earns a learning record. Ask there about anything that is still unclear.</p>
+<p>To read more: <a href="https://microservices.io/patterns/data/transactional-outbox.html">Transactional outbox, by Chris Richardson</a>. It is short: the problem, the pattern, and why the consumer must be idempotent.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script>
+const OUTBOX = 'https://microservices.io/patterns/data/transactional-outbox.html';
+const CONSUMER = 'https://microservices.io/patterns/communication-style/idempotent-consumer.html';
+const POLLING = 'https://microservices.io/patterns/data/polling-publisher.html';
+const KAFKA = 'https://kafka.apache.org/41/design/design/';
+const STRIPE = 'https://docs.stripe.com/api/idempotent_requests';
+const STRIPE_ERRORS = 'https://docs.stripe.com/error-low-level';
+const DUAL = 'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html';
+const DLQ = 'https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html';
+const src = (url, text) => ` <a href="${url}">${text}</a>`;
+
+quiz('#quiz', 'Idempotency and outbox', [
+  {type: 'choice', topic: 'Acknowledge before or after the work (video 1:41)',
+   q: '<p>The rooms service receives "reserve room 12". It sends the acknowledgement first, and then it crashes before it reserves the room. What happens to this message?</p>',
+   opts: ['It is lost, and room 12 is not reserved', 'It comes again, and room 12 is reserved', 'It moves to the dead letter queue'],
+   why: 'The acknowledgement tells the broker not to deliver the message again. Acknowledge first, work after: that is at-most-once delivery.' + src(KAFKA, 'Kafka: message delivery semantics')},
+
+  {type: 'choice', topic: 'Which operation is idempotent (video 2:05)',
+   q: '<p>A copy of a message makes a service run the same operation twice, with no key. Which operation still leaves the correct result?</p>',
+   opts: ['Set booking 88 to cancelled', 'Add one night to booking 88', 'Send 50 euros back to the guest'],
+   why: 'Setting a status twice leaves the same status. Adding a night twice adds two nights, and sending money twice sends 100 euros.' + src(CONSUMER, 'Idempotent consumer')},
+
+  {type: 'choice', topic: 'Who creates the key, and when (video 2:33)',
+   q: '<p>Bookings asks payments to authorize 200 euros for booking 88. No reply comes, so bookings sends the request again. Which key makes the second request safe?</p>',
+   opts: ['The key that bookings created before the first try', 'A new key that bookings creates before each try', 'A new key that payments creates for each message'],
+   why: 'One operation has one key, the same on every try. With a new key, the second try looks like a new operation.' + src(STRIPE, 'Stripe: idempotent requests')},
+
+  {type: 'choice', topic: 'Key and change in one transaction (video 3:57)',
+   q: '<p>The rooms service reserves the room in one transaction, and saves the key in a second transaction. It crashes between the two. The message comes again. What happens?</p>',
+   opts: ['The reservation runs a second time', 'The copy is found by its key, and skipped', 'The room is free, and nobody notices'],
+   why: 'The key is missing, so the copy looks like a new message. In one transaction, both are saved, or neither is.' + src(CONSUMER, 'Idempotent consumer')},
+
+  {type: 'choice', topic: 'A key with the status started (video 4:58)',
+   q: '<p>Payments saves the key with the status <code>started</code>, calls the card provider, and crashes before it saves the result. The same message comes again. The provider still has the key, and returns the saved answer for it. What should payments do?</p>',
+   opts: ['Call the provider again, with the same key', 'Skip the message, because the key is there', 'Call the provider again, with a new key'],
+   why: 'A key that was seen does not mean that the work is done. The same key gets the saved answer. A new key could reserve the money twice.' + src(STRIPE_ERRORS + '#network-errors', 'Stripe: network errors')},
+
+  {type: 'choice', topic: 'A crash between commit and publish (video 5:50)',
+   q: '<p>There is no outbox yet. Bookings commits booking 88, and crashes before it publishes the message to payments. What is the state after the restart?</p>',
+   opts: ['Booking 88 exists, and payments never hears of it', 'Booking 88 is rolled back, and payments does nothing', 'Booking 88 exists, and the broker sends the message'],
+   why: 'The commit is permanent, and the broker cannot deliver what it never received. This is the dual-write problem.' + src(DUAL, 'AWS: transactional outbox pattern')},
+
+  {type: 'choice', topic: 'Why publishing first does not help (video 6:06)',
+   q: '<p>A colleague changes the order: publish the message first, then commit the booking. What can go wrong now?</p>',
+   opts: ['Money is reserved for a booking that does not exist', 'The booking exists, but its message is never sent', 'Nothing, because the message is already out'],
+   why: 'If the commit fails after the message went out, payments works for a booking that was never saved. In either order, a crash in between leaves the two systems different.' + src(DUAL, 'AWS: transactional outbox pattern')},
+
+  {type: 'choice', topic: 'The relay after a crash (video 7:48)',
+   q: '<p>Bookings now has an outbox. The relay publishes a row, and crashes before it marks the row as sent. What happens after its restart?</p>',
+   opts: ['It publishes the row again, so payments needs a key', 'It skips the row, because the broker already has it', 'It rolls back the booking, and creates a new row'],
+   why: 'The row still looks unsent. The outbox makes sure that the message is sent, but it can send it twice. So the consumer must be idempotent.' + src(OUTBOX, 'Transactional outbox')},
+
+  {type: 'choice', topic: 'A message that always fails (video 8:54)',
+   q: '<p>Because of a bug, one message has no room number. The rooms service fails on it every time. What is the best way to handle it?</p>',
+   opts: ['After a few tries, move it to a dead letter queue', 'Retry it with longer waits, until it works', 'Acknowledge it, and continue without a record'],
+   why: 'Longer waits help when a service is down for a while. They cannot repair a broken message. In the dead letter queue, a person can fix the cause and send it again.' + src(DLQ, 'Amazon SQS: dead-letter queues')},
+
+  {type: 'recall', topic: 'Explaining both halves',
+   q: '<p>An interviewer asks: "Your booking service saves a booking and sends a message to payments. How do you make sure that the guest pays exactly once?" Say it out loud, then write it in five or six sentences.</p>',
+   points: ['Delivery is at least once, so the goal is one effect, not one delivery.', 'The outbox: the booking and its message are saved in one local transaction. Without it, a crash between the commit and the publish loses the message.', 'A relay publishes the rows. It can poll the table, which is simple, or read the database log (change data capture), which is faster but more to run.', 'The relay can publish twice, so payments must be idempotent.', 'Payments saves the key with a unique constraint, and sends the same key to the card provider, because its transaction does not cover that company. A key with the status started means: call again with the same key.', 'The cost: a small delay, two more tables to clean, and a relay to run.']},
+]);
+</script>
+</body>
+</html>

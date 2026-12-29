@@ -1,0 +1,32 @@
+{
+ "resumo": "A message between services can arrive twice, or never be sent. A key, saved with the change, makes the repeat harmless. An outbox table, written in the same transaction as the order, makes sure that the message is sent. The purchase needs both.",
+ "chapters": [
+  {"at": "Ana is on", "label": "One message, two problems"},
+  {"at": "First, twice", "label": "Why it comes twice"},
+  {"at": "An operation is", "label": "The idempotency key"},
+  {"at": "Where do you store", "label": "Key and change together"},
+  {"at": "Payments is harder", "label": "Calling the card provider"},
+  {"at": "Now the second problem", "label": "The dual-write problem"},
+  {"at": "The fix is to write", "label": "The outbox and the relay"},
+  {"at": "Retries can also", "label": "Order, retries, cleanup"},
+  {"at": "Now put both halves", "label": "Both halves together"}
+ ],
+ "concepts": [
+  {"at": "at-least-once delivery.", "term": "At-least-once delivery", "def": "The message is not lost, but it may come more than once."},
+  {"at": "at-most-once", "term": "At-most-once delivery", "def": "Acknowledge first, then work. A crash in between loses the message."},
+  {"at": "if doing it five", "term": "Idempotent", "def": "Doing it five times leaves the same result as doing it once."},
+  {"at": "One ID for one", "term": "Idempotency key", "def": "One ID for one operation, created once, the same on every try."},
+  {"at": "a table of processed", "term": "Processed messages (inbox)", "def": "The receiver saves the key, with a unique constraint, in the same transaction as its change."},
+  {"at": "A key that you", "term": "Seen is not done", "def": "A key with the status started means: the work may be unfinished. Call again with the same key."},
+  {"at": "dual-write problem", "term": "Dual-write problem", "def": "One change goes to two systems, and no transaction covers both."},
+  {"at": "the transactional outbox", "term": "Transactional outbox", "def": "Save the message in your own database, in the same transaction as the change."},
+  {"at": "the relay, reads", "term": "Relay", "def": "A separate process that publishes the outbox rows. It can publish one twice."},
+  {"at": "change data capture", "term": "Change data capture", "def": "Read the database log to find new rows. Faster than polling, but more to run."},
+  {"at": "a dead letter queue", "term": "Dead letter queue", "def": "A separate queue for messages that keep failing, until a person fixes the cause."}
+ ],
+ "quiz": [
+  {"q": "A warehouse service packs a parcel, and crashes before it sends the acknowledgement. What does an at-least-once broker do?", "opts": ["It deletes the message", "It delivers the message again", "It asks the service if it finished"], "ok": 1, "why": "The broker can't know if the work was done. It only knows that no acknowledgement came."},
+  {"q": "A service saves the key in one transaction, and its change in a second one. It crashes between the two. What happens when the message comes again?", "opts": ["The change is made twice", "The broker refuses the message", "The change is never made"], "ok": 2, "why": "The key says done, so the copy is skipped. Key and change belong in one transaction."},
+  {"q": "A shop uses an outbox. The service commits, and crashes right after. What happens to the message?", "opts": ["The relay finds the row, and publishes it", "It is lost, so a person must send it again", "The broker reads it from the orders table"], "ok": 0, "why": "The message was saved in the same transaction as the order, so the row is still there for the relay."}
+ ]
+}
